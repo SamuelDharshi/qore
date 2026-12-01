@@ -83,7 +83,7 @@ export async function askJson(spec: string, system: string, user: string, schema
       ],
       response_format: { type: "json_object" },
     });
-    return JSON.parse(res.choices[0].message.content);
+    return parseModelJson(res.choices[0].message.content);
   }
 
   if (provider === "google") {
@@ -98,9 +98,27 @@ export async function askJson(spec: string, system: string, user: string, schema
         generationConfig: { responseMimeType: "application/json" },
       },
     );
-    return JSON.parse(res.candidates[0].content.parts[0].text);
+    return parseModelJson((res.candidates[0].content.parts as { text?: string }[]).map((p) => p.text ?? "").join(""));
   }
   throw new Error(`unknown model provider "${provider}"`);
+}
+
+/** Some models wrap the JSON in prose. Take the last well-formed object in the reply. */
+export function parseModelJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    for (let end = text.lastIndexOf("}"); end >= 0; end = text.lastIndexOf("}", end - 1)) {
+      for (let start = text.lastIndexOf("{", end); start >= 0; start = text.lastIndexOf("{", start - 1)) {
+        try {
+          return JSON.parse(text.slice(start, end + 1));
+        } catch {
+          /* try a wider or earlier object */
+        }
+      }
+    }
+    throw new Error("the model did not return JSON");
+  }
 }
 
 export async function auditVerdict(spec: string | undefined, system: string, user: string): Promise<Verdict> {

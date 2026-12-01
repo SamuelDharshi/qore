@@ -37,3 +37,10 @@ test("a corrupt secret fails loudly instead of falling back to files", async () 
     else process.env.EVAC_KEYS_B64 = saved;
   }
 });
+
+import { parseModelJson } from "../src/models.ts";
+test("a model reply with prose around the JSON is still read", () => {
+  assert.deepEqual(parseModelJson('{"approve":true}'), { approve: true });
+  assert.deepEqual(parseModelJson('Thinking...\n{"approve":false,"reason":"x"}\nDone.'), { approve: false, reason: "x" });
+  assert.throws(() => parseModelJson("no json here"));
+});
