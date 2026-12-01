@@ -27,6 +27,8 @@ services:
       - key: EVAC_RATE_LIMIT
         value: "1"
       # Second opinions: "all", "mcp" (lighter) or "none". QoreScan needs more memory.
+      - key: EVAC_RUNS_PER_HOUR
+        value: "10"
       - key: EVAC_SOURCES
         value: mcp
       - key: QORESCAN_CACHE_DIR
