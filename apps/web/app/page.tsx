@@ -177,7 +177,7 @@ export default function Landing() {
           <nav aria-label="Footer">
             <Link href="/docs">Docs</Link>
             <Link href="/app">App</Link>
-            <a href="https://explore.qore.network" target="_blank" rel="noreferrer">
+            <a href="https://explore.qore.network/?network=testnet" target="_blank" rel="noreferrer">
               Explorer
             </a>
           </nav>

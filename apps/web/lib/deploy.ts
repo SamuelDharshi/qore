@@ -2,8 +2,8 @@ import dianaJson from "../data/diana.json";
 import drillJson from "../data/drill.json";
 
 export const EXPLORER = "https://explore.qore.network";
-export const txUrl = (hash: string) => `${EXPLORER}/tx/${hash}`;
-export const addressUrl = (address: string) => `${EXPLORER}/address/${address}`;
+export const txUrl = (hash: string) => `${EXPLORER}/tx/${hash}?network=testnet`;
+export const addressUrl = (address: string) => `${EXPLORER}/address/${address}?network=testnet`;
 export const short = (value: string) => `${value.slice(0, 8)}…${value.slice(-6)}`;
 
 export interface Deployed {

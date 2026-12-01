@@ -71,7 +71,7 @@ const qor = (uqor: bigint | string | number) => (Number(uqor) / 1e6).toLocaleStr
 const short = (h: string) => `${h.slice(0, 10)}…${h.slice(-6)}`;
 const Tx = ({ hash }: { hash?: string }) =>
   hash ? (
-    <a className="mono" href={`${EXPLORER}/tx/${hash}`} target="_blank" rel="noreferrer">
+    <a className="mono" href={`${EXPLORER}/tx/${hash}?network=testnet`} target="_blank" rel="noreferrer">
       {short(hash)}
     </a>
   ) : (

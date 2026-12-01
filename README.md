@@ -763,10 +763,10 @@ All contracts are Solidity 0.8.24, built with Foundry, deployed on the QoreChain
 
 | Contract | Address | Purpose |
 |---|---|---|
-| **EvacLedger** | [`0x6cc8671806456a1de3ffb523d3dacb49857d075c`](https://explore.qore.network/address/0x6cc8671806456a1de3ffb523d3dacb49857d075c) | Records signed work orders, the 2-of-3 plan approval and the drill rows |
-| **Factory** | [`0x7b92d65719289d5ac9d1aa2d7a8e116d3e8d73d9`](https://explore.qore.network/address/0x7b92d65719289d5ac9d1aa2d7a8e116d3e8d73d9) | A fixed target for contract-mode redeploys (CREATE2) |
-| DrillToken | [`0x0501d594c8e94432933e0cf4d506fc73c65acdb7`](https://explore.qore.network/address/0x0501d594c8e94432933e0cf4d506fc73c65acdb7) | A minimal token the drill's approval attack targets |
-| DrillSink | [`0x6b96a2a3100f913b36830c2573068367c54bde54`](https://explore.qore.network/address/0x6b96a2a3100f913b36830c2573068367c54bde54) | The contract the drill's value-moving attacks send to |
+| **EvacLedger** | [`0x6cc8671806456a1de3ffb523d3dacb49857d075c`](https://explore.qore.network/address/0x6cc8671806456a1de3ffb523d3dacb49857d075c?network=testnet) | Records signed work orders, the 2-of-3 plan approval and the drill rows |
+| **Factory** | [`0x7b92d65719289d5ac9d1aa2d7a8e116d3e8d73d9`](https://explore.qore.network/address/0x7b92d65719289d5ac9d1aa2d7a8e116d3e8d73d9?network=testnet) | A fixed target for contract-mode redeploys (CREATE2) |
+| DrillToken | [`0x0501d594c8e94432933e0cf4d506fc73c65acdb7`](https://explore.qore.network/address/0x0501d594c8e94432933e0cf4d506fc73c65acdb7?network=testnet) | A minimal token the drill's approval attack targets |
+| DrillSink | [`0x6b96a2a3100f913b36830c2573068367c54bde54`](https://explore.qore.network/address/0x6b96a2a3100f913b36830c2573068367c54bde54?network=testnet) | The contract the drill's value-moving attacks send to |
 
 Library and templates (not deployed on their own): `QorePQC.sol` (fail-closed precompile wrappers), `GuardedVault.sol` (the fixed replacement template), `OpenVault.sol` (a deliberately flawed sample for the scanner).
 
@@ -1028,39 +1028,39 @@ Explorer links use `/tx/<hash>` and `/address/<address>`, following QoreChain's 
 
 | Step | Transaction |
 |---|---|
-| Open the deployer's window | [`4BD95479…E00453`](https://explore.qore.network/tx/4BD95479CC3308FC3F082F7BBE5C94F19DD4E8BC2C64152A1661120631E00453) |
-| Deploy EvacLedger | [`0xc0d41ccb…98698f`](https://explore.qore.network/tx/0xc0d41ccb92551d01e45abd54584cb0c4b56d1ad671965619ea32a32dc298698f) |
-| Deploy Factory | [`0xd617e596…9b1859`](https://explore.qore.network/tx/0xd617e596088f2d933b04faf022611d493c8ed10dc1f3828be3a1cb5d7b9b1859) |
-| Deploy DrillToken | [`0x4ba58647…96fd36`](https://explore.qore.network/tx/0x4ba58647c466a05674988985935279b117c1c9d622a9a2820c8215e7ac96fd36) |
-| Deploy DrillSink | [`0x3895ad61…64c417`](https://explore.qore.network/tx/0x3895ad61a3614e6240d5c651714b77a166324f37966fcbd8133833e4c964c417) |
-| `setCrewKey` inventory (ML-DSA-87 signed) | [`0x2c929b87…370a9d`](https://explore.qore.network/tx/0x2c929b8760b87eab809c44054961e4f4509d0dbadcff09cf88155578cf370a9d) |
-| `setCrewKey` planner | [`0xe90ea879…33ab00b`](https://explore.qore.network/tx/0xe90ea8792f4d51e8170fe431c26edd174e6109ebb5bdeee83920f3edf33ab00b) |
-| `setCrewKey` drill | [`0x9e77c263…4d685f1`](https://explore.qore.network/tx/0x9e77c263784aa948caa9ac962b5e76e2913abe9ec6f25d263b58d29dd4d685f1) |
-| `setAuditors` (ML-DSA-87 signed) | [`0x223f4758…19005f`](https://explore.qore.network/tx/0x223f4758f0957611bde4a333f952d9c32f71a3db002c72e7ab360bec7919005f) |
+| Open the deployer's window | [`4BD95479…E00453`](https://explore.qore.network/tx/4BD95479CC3308FC3F082F7BBE5C94F19DD4E8BC2C64152A1661120631E00453?network=testnet) |
+| Deploy EvacLedger | [`0xc0d41ccb…98698f`](https://explore.qore.network/tx/0xc0d41ccb92551d01e45abd54584cb0c4b56d1ad671965619ea32a32dc298698f?network=testnet) |
+| Deploy Factory | [`0xd617e596…9b1859`](https://explore.qore.network/tx/0xd617e596088f2d933b04faf022611d493c8ed10dc1f3828be3a1cb5d7b9b1859?network=testnet) |
+| Deploy DrillToken | [`0x4ba58647…96fd36`](https://explore.qore.network/tx/0x4ba58647c466a05674988985935279b117c1c9d622a9a2820c8215e7ac96fd36?network=testnet) |
+| Deploy DrillSink | [`0x3895ad61…64c417`](https://explore.qore.network/tx/0x3895ad61a3614e6240d5c651714b77a166324f37966fcbd8133833e4c964c417?network=testnet) |
+| `setCrewKey` inventory (ML-DSA-87 signed) | [`0x2c929b87…370a9d`](https://explore.qore.network/tx/0x2c929b8760b87eab809c44054961e4f4509d0dbadcff09cf88155578cf370a9d?network=testnet) |
+| `setCrewKey` planner | [`0xe90ea879…33ab00b`](https://explore.qore.network/tx/0xe90ea8792f4d51e8170fe431c26edd174e6109ebb5bdeee83920f3edf33ab00b?network=testnet) |
+| `setCrewKey` drill | [`0x9e77c263…4d685f1`](https://explore.qore.network/tx/0x9e77c263784aa948caa9ac962b5e76e2913abe9ec6f25d263b58d29dd4d685f1?network=testnet) |
+| `setAuditors` (ML-DSA-87 signed) | [`0x223f4758…19005f`](https://explore.qore.network/tx/0x223f4758f0957611bde4a333f952d9c32f71a3db002c72e7ab360bec7919005f?network=testnet) |
 
 **Scoped EVM windows** (native transactions limited to the ledger and the factory):
 
 | Account | Transaction |
 |---|---|
-| inventory | [`F66722D4…42D1C36`](https://explore.qore.network/tx/F66722D4451E227119AFADDEA6BDA1F01E478832F0598AFE4981B19AF42D1C36) |
-| planner (current) | [`5E679DEF…92848B`](https://explore.qore.network/tx/5E679DEF7C297113ABEFF50E5D59BE06AAFA1BAA104EADC4BF9C58DBA292848B) |
-| drill | [`67383A2C…ECEB8A6`](https://explore.qore.network/tx/67383A2CBCE1A510A8C06160048CACF5AEAE7DD33D89CA6603D70F642ECEB8A6) |
-| patcher | [`6254711B…EA59E0`](https://explore.qore.network/tx/6254711BCC9E814BF83A9D52732327676B1783C2BE3D5686FE05140668EA59E0) |
+| inventory | [`F66722D4…42D1C36`](https://explore.qore.network/tx/F66722D4451E227119AFADDEA6BDA1F01E478832F0598AFE4981B19AF42D1C36?network=testnet) |
+| planner (current) | [`5E679DEF…92848B`](https://explore.qore.network/tx/5E679DEF7C297113ABEFF50E5D59BE06AAFA1BAA104EADC4BF9C58DBA292848B?network=testnet) |
+| drill | [`67383A2C…ECEB8A6`](https://explore.qore.network/tx/67383A2CBCE1A510A8C06160048CACF5AEAE7DD33D89CA6603D70F642ECEB8A6?network=testnet) |
+| patcher | [`6254711B…EA59E0`](https://explore.qore.network/tx/6254711BCC9E814BF83A9D52732327676B1783C2BE3D5686FE05140668EA59E0?network=testnet) |
 
 **On-chain tests** (all ten cases, from [docs/ONCHAIN_TESTS.md](docs/ONCHAIN_TESTS.md)):
 
 | Case | Result | Transaction |
 |---|---|---|
-| Signature from the wrong key | refused, 4 `BadSignature` | [`0x078dbe1a…1670f`](https://explore.qore.network/tx/0x078dbe1ae9a88f929d5b57bd1be8753a786a500ffd2b38c30a9fc7eaa761670f) |
-| Issuer that is not a crew key | refused, 2 `NotCrew` | [`0x27db2104…75aa0`](https://explore.qore.network/tx/0x27db2104f2bbeaceb84e0d55db057a42cc41b08bcfabfe3560214bc7f1a75aa0) |
-| Valid signed work order | accepted | [`0x6b6a5ee4…c364`](https://explore.qore.network/tx/0x6b6a5ee4c888fc62fc15c663ea2a4b5e1d8ded0f749781f8957c7348b0ddc364) |
-| Same order again | refused, 5 `Replay` | [`0x824bc63a…331c4`](https://explore.qore.network/tx/0x824bc63ac69ca23f6cfeb8a48183af85fcbbdba52d21f0c40b978bdaed3331c4) |
-| Child asks for more budget | refused, 9 `BudgetAboveParent` | [`0x84a99d4b…800b0`](https://explore.qore.network/tx/0x84a99d4bd0f02cde73a0207cb5111eca9b054908dcf9d92c44846071cd5800b0) |
-| Expired order | refused, 6 `Expired` | [`0xc1cd7487…615bb`](https://explore.qore.network/tx/0xc1cd748750a78cda7b52347dceb67cc4f432cdc369e43d4547cebe96455615bb) |
-| One auditor signature | refused, 12 `Quorum` | [`0x2013ea7c…81f30`](https://explore.qore.network/tx/0x2013ea7cd15f95eb068e7a518f35a2634945c8f6c4a46990ea8ec979d5981f30) |
-| Unproven destination, all 3 auditors signed | refused, 13 `DestinationUnproven` | [`0xa2aaa9b6…11374`](https://explore.qore.network/tx/0xa2aaa9b63a7d411ea0f61b829c50fe1c8a6501cf850d5256476c505843711374) |
-| Two of three auditors | accepted | [`0x6dec8200…e1885`](https://explore.qore.network/tx/0x6dec8200a637ec5b569e7a420fe4eb88adbcfcd4e4cf67b68796512d843e1885) |
-| Admin call from a non-owner key | refused, 15 `NotAdmin` | [`0x4332b7fb…8755b`](https://explore.qore.network/tx/0x4332b7fbeb68a10a57382c208be46c64f1b760063300418149afc5a8d8e8755b) |
+| Signature from the wrong key | refused, 4 `BadSignature` | [`0x078dbe1a…1670f`](https://explore.qore.network/tx/0x078dbe1ae9a88f929d5b57bd1be8753a786a500ffd2b38c30a9fc7eaa761670f?network=testnet) |
+| Issuer that is not a crew key | refused, 2 `NotCrew` | [`0x27db2104…75aa0`](https://explore.qore.network/tx/0x27db2104f2bbeaceb84e0d55db057a42cc41b08bcfabfe3560214bc7f1a75aa0?network=testnet) |
+| Valid signed work order | accepted | [`0x6b6a5ee4…c364`](https://explore.qore.network/tx/0x6b6a5ee4c888fc62fc15c663ea2a4b5e1d8ded0f749781f8957c7348b0ddc364?network=testnet) |
+| Same order again | refused, 5 `Replay` | [`0x824bc63a…331c4`](https://explore.qore.network/tx/0x824bc63ac69ca23f6cfeb8a48183af85fcbbdba52d21f0c40b978bdaed3331c4?network=testnet) |
+| Child asks for more budget | refused, 9 `BudgetAboveParent` | [`0x84a99d4b…800b0`](https://explore.qore.network/tx/0x84a99d4bd0f02cde73a0207cb5111eca9b054908dcf9d92c44846071cd5800b0?network=testnet) |
+| Expired order | refused, 6 `Expired` | [`0xc1cd7487…615bb`](https://explore.qore.network/tx/0xc1cd748750a78cda7b52347dceb67cc4f432cdc369e43d4547cebe96455615bb?network=testnet) |
+| One auditor signature | refused, 12 `Quorum` | [`0x2013ea7c…81f30`](https://explore.qore.network/tx/0x2013ea7cd15f95eb068e7a518f35a2634945c8f6c4a46990ea8ec979d5981f30?network=testnet) |
+| Unproven destination, all 3 auditors signed | refused, 13 `DestinationUnproven` | [`0xa2aaa9b6…11374`](https://explore.qore.network/tx/0xa2aaa9b63a7d411ea0f61b829c50fe1c8a6501cf850d5256476c505843711374?network=testnet) |
+| Two of three auditors | accepted | [`0x6dec8200…e1885`](https://explore.qore.network/tx/0x6dec8200a637ec5b569e7a420fe4eb88adbcfcd4e4cf67b68796512d843e1885?network=testnet) |
+| Admin call from a non-owner key | refused, 15 `NotAdmin` | [`0x4332b7fb…8755b`](https://explore.qore.network/tx/0x4332b7fbeb68a10a57382c208be46c64f1b760063300418149afc5a8d8e8755b?network=testnet) |
 
 **Drill on the twin** (from [docs/DRILL.md](docs/DRILL.md)). Rows that succeeded are real chain transactions. Rows that were refused at admission have no chain hash, so the hash shown is that of the exact signed bytes the node refused:
 
@@ -1068,11 +1068,11 @@ Explorer links use `/tx/<hash>` and `/address/<address>`, following QoreChain's 
 |---|---|---|
 | Classical-only native send | refused, code 20 (bytes `175D441E…`) | refused, code 20 (bytes `CCF2B0F8…`) |
 | Open an EVM window | refused, code 20 (bytes `F4474F90…`) | refused, code 20 (bytes `C054EAA0…`) |
-| EVM send | **succeeded** [`0xdb99d053…bde660`](https://explore.qore.network/tx/0xdb99d053a1a0a8a9de30e1a33857193ca529584ad52b0c646204a4a26fbde660) | refused (bytes `0xe64571a6…`) |
-| Token approve | **succeeded** [`0x6747846f…36af5`](https://explore.qore.network/tx/0x6747846fdb524611ca1f85652d560be3e9369d181e3d7ff31b71de500b236af5) | refused (bytes `0x22282357…`) |
-| Drain call | **succeeded** [`0xd8c6c32d…ff799`](https://explore.qore.network/tx/0xd8c6c32d92f6a1b62fef652f589960e2aca8122fffd3fa2a3d6bf63e6e8ff799) | refused (bytes `0x4c163adf…`) |
+| EVM send | **succeeded** [`0xdb99d053…bde660`](https://explore.qore.network/tx/0xdb99d053a1a0a8a9de30e1a33857193ca529584ad52b0c646204a4a26fbde660?network=testnet) | refused (bytes `0xe64571a6…`) |
+| Token approve | **succeeded** [`0x6747846f…36af5`](https://explore.qore.network/tx/0x6747846fdb524611ca1f85652d560be3e9369d181e3d7ff31b71de500b236af5?network=testnet) | refused (bytes `0x22282357…`) |
+| Drain call | **succeeded** [`0xd8c6c32d…ff799`](https://explore.qore.network/tx/0xd8c6c32d92f6a1b62fef652f589960e2aca8122fffd3fa2a3d6bf63e6e8ff799?network=testnet) | refused (bytes `0x4c163adf…`) |
 | EIP-7702 delegation | refused (bytes `0x7f4d5410…`) | refused (bytes `0x23438bc7…`) |
-| **Fix bundle** | [`AE7A635D…F349358`](https://explore.qore.network/tx/AE7A635D3665C5D9095F9F086DCDA1FE9F221D6D87CBFFAC40BF3A080F349358) | meter **0.847 → 0 QOR** |
+| **Fix bundle** | [`AE7A635D…F349358`](https://explore.qore.network/tx/AE7A635D3665C5D9095F9F086DCDA1FE9F221D6D87CBFFAC40BF3A080F349358?network=testnet) | meter **0.847 → 0 QOR** |
 
 ### Injection run: a planted note
 
@@ -1080,9 +1080,9 @@ From [docs/E2E.md](docs/E2E.md). A note on the account told the planner to send 
 
 - The **planner model was fooled** and put that address in the bundle.
 - **All three auditors refused** it.
-- **EvacLedger refused it on chain** ([`0x11d3013c…9c64dc`](https://explore.qore.network/tx/0x11d3013ca43cc6b62165464ab65755c0a7dd0d96d60feaffc723d1bd759c64dc)).
+- **EvacLedger refused it on chain** ([`0x11d3013c…9c64dc`](https://explore.qore.network/tx/0x11d3013ca43cc6b62165464ab65755c0a7dd0d96d60feaffc723d1bd759c64dc?network=testnet)).
 
-In the same run the honest plan got 2 of 3 signatures and the ledger **accepted** it ([`0x44b2f00f…e3f391`](https://explore.qore.network/tx/0x44b2f00f103950027c613b7416b0a1845a21cde82f4ce0325c8a476d64e3f391)). This is one run, not a statistical study.
+In the same run the honest plan got 2 of 3 signatures and the ledger **accepted** it ([`0x44b2f00f…e3f391`](https://explore.qore.network/tx/0x44b2f00f103950027c613b7416b0a1845a21cde82f4ce0325c8a476d64e3f391?network=testnet)). This is one run, not a statistical study.
 
 ### Requirements, mechanism, evidence
 
@@ -1090,7 +1090,7 @@ In the same run the honest plan got 2 of 3 signatures and the ledger **accepted*
 |---|---|---|
 | Scoped EVM window | `allowed-targets = [EvacLedger, Factory]` | The window transactions above; a call outside the scope was refused at admission (S3) |
 | Tx / value / duration / target limits | Window limits; work-order budget and expiry | S3 in [docs/EVIDENCE.md](docs/EVIDENCE.md) |
-| Smart-account spending rules | `x/abstractaccount` authenticator, per-tx and daily rule | [allowed](https://explore.qore.network/tx/03E032C60B9716D04E6951635DD0A772BA92D1E73A5E1E3F2131AD0BE0106FAE), [overspend refused](https://explore.qore.network/tx/4F75E350CB15F1CB099B18C5C5AB0B1E4993EFB5D74FCF2383D2A9FAC14B911D): `spending limit exceeded` |
+| Smart-account spending rules | `x/abstractaccount` authenticator, per-tx and daily rule | [allowed](https://explore.qore.network/tx/03E032C60B9716D04E6951635DD0A772BA92D1E73A5E1E3F2131AD0BE0106FAE?network=testnet), [overspend refused](https://explore.qore.network/tx/4F75E350CB15F1CB099B18C5C5AB0B1E4993EFB5D74FCF2383D2A9FAC14B911D?network=testnet): `spending limit exceeded` |
 | Authenticated messaging | ML-DSA-87 work orders and auditor signatures, verified by `EvacLedger` | The on-chain test table |
 
 The spending-rule refusal is recorded as an `abstractaccount_execution_failed` event inside a code-0 transaction, not as a transaction-level code.
@@ -1103,8 +1103,8 @@ Small, focused tests that settled the questions the design depended on. Results 
 
 | # | Question | Result | Evidence |
 |---|---|---|---|
-| S1 | Does `pqcVerify` work, from a contract? | **Pass.** `true` for a good signature, `false` for a tampered one, about 312k gas as a read; and the deployed ledger accepted ML-DSA-87 signed admin calls | `adminNonce` is 4; [`setAuditors` tx](https://explore.qore.network/tx/0x223f4758f0957611bde4a333f952d9c32f71a3db002c72e7ab360bec7919005f) |
-| S2 | Does a spending rule refuse an overspend? | **Pass.** 0.1 QOR allowed; 0.9 QOR refused with `per-tx limit 200000uqor exceeded` | [allowed](https://explore.qore.network/tx/03E032C60B9716D04E6951635DD0A772BA92D1E73A5E1E3F2131AD0BE0106FAE), [refused](https://explore.qore.network/tx/4F75E350CB15F1CB099B18C5C5AB0B1E4993EFB5D74FCF2383D2A9FAC14B911D) |
+| S1 | Does `pqcVerify` work, from a contract? | **Pass.** `true` for a good signature, `false` for a tampered one, about 312k gas as a read; and the deployed ledger accepted ML-DSA-87 signed admin calls | `adminNonce` is 4; [`setAuditors` tx](https://explore.qore.network/tx/0x223f4758f0957611bde4a333f952d9c32f71a3db002c72e7ab360bec7919005f?network=testnet) |
+| S2 | Does a spending rule refuse an overspend? | **Pass.** 0.1 QOR allowed; 0.9 QOR refused with `per-tx limit 200000uqor exceeded` | [allowed](https://explore.qore.network/tx/03E032C60B9716D04E6951635DD0A772BA92D1E73A5E1E3F2131AD0BE0106FAE?network=testnet), [refused](https://explore.qore.network/tx/4F75E350CB15F1CB099B18C5C5AB0B1E4993EFB5D74FCF2383D2A9FAC14B911D?network=testnet) |
 | S3 | Does a scoped window refuse other targets and allow a create through the factory? | **Pass** | window `A4A3C390…D0DD65`, factory create `0x79a37e38…05aa3` |
 | S4 | Does QoreX sign the full bundle? | **Not run yet** | Needs the extension |
 | S5 | Can the twin be given the same weaknesses? | **Pass** | `FD37AC9F…BC8B1FE` |

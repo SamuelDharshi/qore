@@ -52,8 +52,8 @@ test.describe("LND: landing page", () => {
     }
 
     const hrefs = await page.locator('a[href^="https://explore.qore.network/"]').evaluateAll((as) => as.map((a) => a.getAttribute("href")!));
-    expect(hrefs).toContain(`${EXPLORER}/address/${d.ledger}`);
-    expect(hrefs).toContain(`${EXPLORER}/address/${d.factory}`);
+    expect(hrefs).toContain(`${EXPLORER}/address/${d.ledger}?network=testnet`);
+    expect(hrefs).toContain(`${EXPLORER}/address/${d.factory}?network=testnet`);
     for (const h of hrefs) {
       expect(h, "explorer links must be tx or address links").toMatch(/explore\.qore\.network\/(tx\/(0x[0-9a-f]{64}|[0-9A-F]{64})|address\/0x[0-9a-f]{40}|)$/);
     }
@@ -98,9 +98,9 @@ test.describe("DOC: docs page", () => {
   test("DOC-02 lists the contracts that are really deployed", async ({ page }) => {
     const d = deployments();
     await page.goto("/docs");
-    await expect(page.locator(`a[href="${EXPLORER}/address/${d.ledger}"]`)).toBeVisible();
-    await expect(page.locator(`a[href="${EXPLORER}/address/${d.factory}"]`)).toBeVisible();
-    await expect(page.locator(`a[href="${EXPLORER}/tx/${d.transactions.auditors}"]`)).toBeVisible();
+    await expect(page.locator(`a[href="${EXPLORER}/address/${d.ledger}?network=testnet"]`)).toBeVisible();
+    await expect(page.locator(`a[href="${EXPLORER}/address/${d.factory}?network=testnet"]`)).toBeVisible();
+    await expect(page.locator(`a[href="${EXPLORER}/tx/${d.transactions.auditors}?network=testnet"]`)).toBeVisible();
   });
 
   test("DOC-03 an unknown route returns a real 404", async ({ page }) => {

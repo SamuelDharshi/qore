@@ -108,12 +108,12 @@ check(
   refusedWith(REASON.NotAdmin),
 );
 
-const link = (h?: string) => (h ? `[${h.slice(0, 10)}…](https://explore.qore.network/tx/${h})` : "");
+const link = (h?: string) => (h ? `[${h.slice(0, 10)}…](https://explore.qore.network/tx/${h}?network=testnet)` : "");
 const md = [
   "# On-chain test results",
   "",
   `Generated ${new Date().toISOString()} at block ${await latestHeight()} by scripts/onchain-tests.ts.`,
-  `Contract: [EvacLedger](https://explore.qore.network/address/${d.ledger}) \`${d.ledger}\` on qorechain-diana, real post-quantum precompiles.`,
+  `Contract: [EvacLedger](https://explore.qore.network/address/${d.ledger}?network=testnet) \`${d.ledger}\` on qorechain-diana, real post-quantum precompiles.`,
   "",
   "| Case | Expected | Result | Tx |",
   "|---|---|---|---|",
