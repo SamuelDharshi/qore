@@ -17,7 +17,6 @@
     "agents": "tsx --env-file-if-exists=.env services/agents/src/all.ts",
     "agent": "tsx --env-file-if-exists=.env services/agents/src/agent.ts",
     "orchestrator": "tsx --env-file-if-exists=.env services/agents/src/orchestrator.ts",
-    "injection": "tsx --env-file-if-exists=.env scripts/injection.ts",
     "scan": "tsx scripts/scan.ts",
     "web": "pnpm --filter @evac/web dev"
   },

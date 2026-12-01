@@ -14,7 +14,6 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      EVAC_ALLOW_STUB: ${EVAC_ALLOW_STUB:-}
     volumes:
       - ./keys/public.json:/app/keys/public.json:ro
       - ./keys/inventory.json:/app/keys/inventory.json:ro
@@ -38,7 +37,6 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      EVAC_ALLOW_STUB: ${EVAC_ALLOW_STUB:-}
     volumes:
       - ./keys/public.json:/app/keys/public.json:ro
       - ./keys/planner.json:/app/keys/planner.json:ro
@@ -52,7 +50,6 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      EVAC_ALLOW_STUB: ${EVAC_ALLOW_STUB:-}
     volumes:
       - ./keys/public.json:/app/keys/public.json:ro
       - ./keys/auditor-a.json:/app/keys/auditor-a.json:ro
@@ -66,7 +63,6 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      EVAC_ALLOW_STUB: ${EVAC_ALLOW_STUB:-}
     volumes:
       - ./keys/public.json:/app/keys/public.json:ro
       - ./keys/auditor-b.json:/app/keys/auditor-b.json:ro
@@ -80,7 +76,6 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      EVAC_ALLOW_STUB: ${EVAC_ALLOW_STUB:-}
     volumes:
       - ./keys/public.json:/app/keys/public.json:ro
       - ./keys/auditor-c.json:/app/keys/auditor-c.json:ro
