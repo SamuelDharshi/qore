@@ -1,0 +1,23 @@
+node_modules/
+.env
+.env.*
+!.env.example
+keys/
+runs/
+.next/
+contracts/out/
+contracts/cache/
+contracts/lib/
+contracts/broadcast/
+*.log
+next-env.d.ts
+*.tsbuildinfo
+
+# Separate project (other track): publish from its own repository.
+panic-button/
+
+# Internal planning notes with competitor analysis: keep out of the public repo.
+EVAC_PRD.md
+
+# Checks the separate Panic Button project.
+scripts/check-panic.ts
