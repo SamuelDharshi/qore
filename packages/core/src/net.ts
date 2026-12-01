@@ -13,13 +13,32 @@ export const formatQor = (uqor: bigint): string => {
   return frac ? `${whole}.${frac}` : `${whole}`;
 };
 
-/** GET a REST path. A 404 is "nothing there"; any other failure throws, so an
- *  outage is never reported as "no exposure". */
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** GET a REST path. A 404 is "nothing there". A slow or failing node is retried a
+ *  few times, then reported as an error, so an outage is never read as "no exposure". */
 export async function rest<T>(path: string): Promise<T | undefined> {
-  const res = await fetch(`${REST}${path}`, { signal: AbortSignal.timeout(30_000) });
-  if (res.status === 404) return undefined;
-  if (!res.ok) throw new Error(`HTTP ${res.status} from ${path}`);
-  return (await res.json()) as T;
+  const attempts = 4;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(`${REST}${path}`, { signal: AbortSignal.timeout(45_000) });
+      if (res.status === 404) return undefined;
+      if (res.status >= 500 && attempt < attempts) {
+        await sleep(1500 * attempt);
+        continue;
+      }
+      if (!res.ok) throw new Error(`The chain's API answered HTTP ${res.status} for ${path}.`);
+      return (await res.json()) as T;
+    } catch (e) {
+      const transient = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError" || e instanceof TypeError);
+      if (transient && attempt < attempts) {
+        await sleep(1500 * attempt);
+        continue;
+      }
+      if (transient) throw new Error(`The chain's API did not answer in time for ${path}. Try again in a moment.`);
+      throw e;
+    }
+  }
 }
 
 export async function latestHeight(): Promise<number> {
