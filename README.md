@@ -757,3 +757,630 @@ Not used: ML-KEM (FIPS 203) and SLH-DSA (FIPS 205). Evac encrypts nothing and do
 
 ---
 
+## 9. Smart contracts
+
+All contracts are Solidity 0.8.24, built with Foundry, deployed on the QoreChain testnet ([contracts/](contracts/)).
+
+| Contract | Address | Purpose |
+|---|---|---|
+| **EvacLedger** | [`0x6cc8671806456a1de3ffb523d3dacb49857d075c`](https://explore.qore.network/address/0x6cc8671806456a1de3ffb523d3dacb49857d075c) | Records signed work orders, the 2-of-3 plan approval and the drill rows |
+| **Factory** | [`0x7b92d65719289d5ac9d1aa2d7a8e116d3e8d73d9`](https://explore.qore.network/address/0x7b92d65719289d5ac9d1aa2d7a8e116d3e8d73d9) | A fixed target for contract-mode redeploys (CREATE2) |
+| DrillToken | [`0x0501d594c8e94432933e0cf4d506fc73c65acdb7`](https://explore.qore.network/address/0x0501d594c8e94432933e0cf4d506fc73c65acdb7) | A minimal token the drill's approval attack targets |
+| DrillSink | [`0x6b96a2a3100f913b36830c2573068367c54bde54`](https://explore.qore.network/address/0x6b96a2a3100f913b36830c2573068367c54bde54) | The contract the drill's value-moving attacks send to |
+
+Library and templates (not deployed on their own): `QorePQC.sol` (fail-closed precompile wrappers), `GuardedVault.sol` (the fixed replacement template), `OpenVault.sol` (a deliberately flawed sample for the scanner).
+
+### EvacLedger in detail
+
+**The work order** ([contracts/src/EvacLedger.sol](contracts/src/EvacLedger.sol)):
+
+```solidity
+struct Order {
+    uint8 v;            // version, must be 1
+    bytes32 runId;      // one id for the whole run
+    bytes32 task;       // what the order is for
+    bytes32 parentHash; // the order this one derives from, or 0 for a root
+    address issuer;     // who signed it
+    address holder;     // who may act on it
+    bytes32 inputHash;  // hash of what the issuer handed over
+    bytes32 outputHash; // hash of what it expects back
+    uint256 budget;     // may only shrink down a chain
+    uint64 expiry;      // may only shrink down a chain
+    uint64 nonce;       // random, makes each order unique
+}
+```
+
+**State:**
+
+| Variable | Meaning |
+|---|---|
+| `ownerKeyHash` (immutable) | `keccak256` of the owner console's ML-DSA-87 public key. There is no EOA admin. |
+| `adminNonce` | Increments on each admin action, so a signature cannot be replayed |
+| `isCrew[address]` | Which accounts may issue work orders and write drill rows |
+| `auditors[3]` | The three auditor accounts whose signatures count |
+| `hops[hash]` | Registered work orders |
+| `planApproved[planHash]` | Plans that reached the quorum |
+| `strikes[address]` | Counts refusals that carried a *valid* signature from that issuer |
+
+**Functions:**
+
+| Function | Who can call | What it does |
+|---|---|---|
+| `registerHop(order, sig)` | Anyone (authority is the signature) | Verifies the issuer is crew with a proven key and a valid ML-DSA-87 signature, then checks replay, expiry and attenuation, and stores the order |
+| `approvePlan(runId, planHash, destination, sigs[3])` | Anyone | Refuses an unproven destination, then requires 2 of 3 valid auditor signatures |
+| `recordDrill(runId, phase, rowHash)` | Crew accounts | Logs a drill row |
+| `setCrewKey(account, allowed, ownerKey, sig)` | Anyone with the owner's signature | Adds or removes a crew account |
+| `setAuditors(next[3], ownerKey, sig)` | Anyone with the owner's signature | Sets the three auditors (must be distinct and non-zero) |
+| `hashOrder`, `orderMessage`, `planMessage`, `adminMessage` | View | The exact bytes that are hashed and signed |
+
+**Refusals do not revert.** They return `false` and emit `Refused(id, subject, reason)`, so every refusal is public. A strike is counted only when the issuer's signature was valid, so a stranger cannot frame a crew key.
+
+| Code | Reason | When |
+|---|---|---|
+| 1 | `BadVersion` | `order.v` is not 1 |
+| 2 | `NotCrew` | The issuer is not a crew key |
+| 3 | `NoProvenKey` | The issuer has no key with proven possession |
+| 4 | `BadSignature` | The ML-DSA-87 signature does not verify |
+| 5 | `Replay` | This order was already registered |
+| 6 | `Expired` | `expiry` has passed |
+| 7 | `UnknownParent` | The parent order is not registered |
+| 8 | `NotHolder` | The issuer is not the parent's holder |
+| 9 | `BudgetAboveParent` | The child asks for more than its parent |
+| 10 | `ExpiryAboveParent` | The child outlives its parent |
+| 11 | `RunMismatch` | The child belongs to a different run |
+| 12 | `Quorum` | Fewer than 2 valid auditor signatures |
+| 13 | `DestinationUnproven` | The destination has no proven post-quantum key |
+| 14 | `AuditorsUnset` | Auditors were never set |
+| 15 | `NotAdmin` | The admin signature is not from the owner key |
+
+**Registering a work order** (trimmed):
+
+```solidity
+function registerHop(Order calldata order, bytes calldata sig) external returns (bool) {
+    bytes32 h = hashOrder(order);
+    if (order.v != 1) return _refuse(h, order.issuer, Reason.BadVersion);
+    if (!isCrew[order.issuer]) return _refuse(h, order.issuer, Reason.NotCrew);
+    bytes memory key = QorePQC.provenKey(order.issuer);
+    if (key.length == 0) return _refuse(h, order.issuer, Reason.NoProvenKey);
+    if (!QorePQC.verify(key, sig, orderMessage(h))) return _refuse(h, order.issuer, Reason.BadSignature);
+
+    // From here on the issuer really signed this: refusals count as strikes.
+    if (hops[h].exists) return _strike(h, order.issuer, Reason.Replay);
+    if (order.expiry <= block.timestamp) return _strike(h, order.issuer, Reason.Expired);
+    // ... parent, holder, run, budget and expiry checks ...
+    hops[h] = Hop(true, order.holder, order.budget, order.expiry, order.runId);
+    emit HopRegistered(h, order.runId, order.issuer, order.holder);
+    return true;
+}
+```
+
+**Admin without an admin account.** The owner console key signs, and the contract verifies the signature against the key hash fixed at deployment:
+
+```solidity
+function _admin(bytes32 action, bytes calldata ownerKey, bytes calldata sig) internal returns (bool) {
+    if (keccak256(ownerKey) != ownerKeyHash || !QorePQC.verify(ownerKey, sig, adminMessage(action))) {
+        emit Refused(action, msg.sender, Reason.NotAdmin);
+        return false;
+    }
+    adminNonce++;
+    return true;
+}
+```
+
+**Events:** `HopRegistered`, `PlanApproved`, `Refused`, `DrillRow`, `CrewKeySet`, `AuditorsSet`.
+
+### Factory
+
+A target-scoped EVM window refuses direct contract creation, so contract mode redeploys through a fixed target. The created address is derived from the sender and a salt, and announced in an event:
+
+```solidity
+function deploy(bytes32 salt, bytes calldata initCode) external returns (address deployed) {
+    bytes32 scoped = keccak256(abi.encode(msg.sender, salt));
+    bytes memory code = initCode;
+    assembly { deployed := create2(0, add(code, 0x20), mload(code), scoped) }
+    if (deployed == address(0)) revert CreateFailed();
+    emit Deployed(msg.sender, deployed, salt);
+}
+```
+
+### The fixed vault template
+
+`GuardedVault` replaces a flawed vault. Funds leave only with an ML-DSA-87 signature from a guardian whose key is read from the chain registry on every withdrawal, with a nonce so a signature works once:
+
+```solidity
+function withdraw(address payable to, uint256 amount, bytes calldata sig) external {
+    bytes memory key = QorePQC.provenKey(guardian);
+    if (key.length == 0) revert GuardianKeyNotProven();
+    uint256 n = nonce;
+    if (!QorePQC.verify(key, sig, withdrawalMessage(to, amount, n))) revert BadPqcSignature();
+    nonce = n + 1;
+    emit Withdrawn(to, amount, n);
+    (bool ok,) = to.call{value: amount}("");
+    if (!ok) revert TransferFailed();
+}
+```
+
+---
+
+## 10. The testnet
+
+Everything runs on QoreChain's public testnet. Test money only.
+
+| | |
+|---|---|
+| Network | `qorechain-diana` |
+| EVM chain id | `9800` |
+| EVM RPC | `https://evm-testnet.qore.host` |
+| REST | `https://api-testnet.qore.host` |
+| Tendermint RPC | `https://rpc-testnet.qore.host` |
+| Explorer | `https://explore.qore.network` |
+| Faucet | `https://dashboard.qorechain.io/faucet` |
+| Post-quantum precompiles | `pqcVerify` at `0x0000000000000000000000000000000000000a01`, `pqcKeyStatus` at `0x…0a02` |
+
+### The accounts this project owns
+
+Created by `pnpm keys`; keystores live in `keys/` (git-ignored) and these are the **public** addresses. Every one has a registered ML-DSA-87 key.
+
+| Role | Address | Used for |
+|---|---|---|
+| owner | `qor1a0t2e3hhn8xt8emrx8y5r0thhxv8w2g3r8merw` | Deploys the contracts, signs admin actions, funds the others |
+| inventory | `qor1vngukddjwzkazl7kdmg64hxnh9vlxewyky3ha0` | Signs the Inventory agent's work orders |
+| planner | `qor1lgmqv4eadrctaxm7aklm6nkwpzz4edqg0aumd2` | Signs the Planner's work orders, submits `approvePlan` |
+| auditor-a | `qor12lzfgqtf5m43zmaqlgqqyvedyksqyvf6a9klam` | Signs plan approvals |
+| auditor-b | `qor1x3kpr3y4xdcuwn0fk46xaq6drx62x09gn73jec` | Signs plan approvals |
+| auditor-c | `qor1qweshqanyjhdfz8v00ceme0tftpg5ka0ne3dan` | Signs plan approvals |
+| drill | `qor18d3z8tg75e8stz402ga8jw2y9kfsczqzmkzwgw` | Writes drill rows to the ledger |
+| patcher | `qor15vx4lhn4g37vxq2e7qg63hd6n25vxtvfywljjr` | Contract mode redeploys |
+| twin | `qor1dn36y662n0p7qjnlxq6e936zlqkxs56ndf2adx` | The practice account attacked before and after |
+| spender | `qor14fflxvy95uvtcm80s7kkzj6fhlk9ter9jca29w` | Owns the spending-rule test |
+
+### Scoped EVM windows
+
+The crew's accounts may only call the ledger and the factory. `maxValue` cannot be 0 on this chain because it also covers gas, so each window is limited by **target**, **count** and **duration** (at most 17,280 blocks, 1,000 transactions and 16 targets), with `maxValue` sized to the fees.
+
+```ts
+const msg = openEvmWindowMsg({
+  sender: account.cosmos,
+  blocks: 17280n,
+  maxTxs,
+  maxValue: windowBudget(maxTxs),
+  allowedTargets: [d.ledger, d.factory],
+});
+```
+
+---
+
+## 11. Verification: check every claim yourself
+
+You do not need to trust this README. Every claim below can be checked on the public testnet.
+
+### Check the contracts exist and are configured
+
+Needs [Foundry](https://getfoundry.sh) (`cast`). Real output from the live testnet:
+
+```sh
+RPC=https://evm-testnet.qore.host
+L=0x6cc8671806456a1de3ffb523d3dacb49857d075c
+
+cast chain-id --rpc-url $RPC                                 # 9800
+cast code $L --rpc-url $RPC                                  # contract bytecode (not 0x)
+cast call $L 'ownerKeyHash()(bytes32)' --rpc-url $RPC        # 0xe6fc8878…9c6650
+cast call $L 'adminNonce()(uint64)' --rpc-url $RPC           # 4 (four signed admin actions)
+cast call $L 'auditors(uint256)(address)' 0 --rpc-url $RPC   # 0x57c49401…2313A  (auditor-a)
+cast call $L 'auditors(uint256)(address)' 1 --rpc-url $RPC   # 0x346c11C4…33cA8  (auditor-b)
+cast call $L 'auditors(uint256)(address)' 2 --rpc-url $RPC   # 0x03B30B83…a5baF  (auditor-c)
+cast call $L 'isCrew(address)(bool)' 0xfA3606573D68F0BE9B7EedbFbD4EcE08855cB408 --rpc-url $RPC   # true (planner)
+cast call $L 'isCrew(address)(bool)' 0xebD6AcC6F799ccB3E76331C941BD77B998772911 --rpc-url $RPC   # false (owner)
+```
+
+`adminNonce` is 4 because the deployment script made four ML-DSA-87-signed admin calls (three `setCrewKey`, one `setAuditors`), and the ledger accepted each.
+
+### Check an account's post-quantum key and window
+
+```sh
+curl -s https://api-testnet.qore.host/qorechain/pqc/v1/account/qor1a0t2e3hhn8xt8emrx8y5r0thhxv8w2g3r8merw
+#   found: true, possession_proven: true, algorithm_id: 1  (ML-DSA-87)
+
+curl -s https://api-testnet.qore.host/qorechain/pqc/v1/evm_window/qor1dn36y662n0p7qjnlxq6e936zlqkxs56ndf2adx
+#   live, remaining_txs, remaining_value, allowed_targets
+```
+
+### Read a refusal straight from the chain
+
+A refusal is a normal successful transaction that emits `Refused(bytes32 indexed id, address indexed subject, uint8 reason)`. Its topic0 is:
+
+```sh
+cast keccak 'Refused(bytes32,address,uint8)'
+# 0x149d9beb4aab47f5a816c431048f78652196dc76f368e8cda65fbc602c10cf70
+
+cast receipt 0x2013ea7cd15f95eb068e7a518f35a2634945c8f6c4a46990ea8ec979d5981f30 --rpc-url $RPC
+#   status 1 (success)
+#   logs[0].topics[0] = 0x149d9beb…  (Refused)
+#   logs[0].data      = …0c          (reason 12 = Quorum: one auditor is not enough)
+```
+
+### Check the fix bundle and the attacks
+
+```sh
+# The fix bundle that hardened the twin: native transaction, code 0
+curl -s https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/AE7A635D3665C5D9095F9F086DCDA1FE9F221D6D87CBFFAC40BF3A080F349358
+#   code: 0, height: 11104946, messages: MsgCloseEVMWindow, MsgRevoke
+
+# An attack that worked before the fix (EVM transaction)
+cast receipt 0xdb99d053a1a0a8a9de30e1a33857193ca529584ad52b0c646204a4a26fbde660 --rpc-url $RPC
+```
+
+### Re-run everything yourself
+
+```sh
+pnpm contracts:test && pnpm test                         # unit tests
+pnpm scan <any qor1… or 0x… address>                     # read-only exposure report
+pnpm exec tsx --env-file=.env scripts/onchain-tests.ts   # the ledger's rules, on the deployed contract
+pnpm exec tsx --env-file=.env scripts/drill-live.ts      # before/after drill on the twin
+pnpm exec tsx --env-file=.env scripts/e2e-live.ts        # full crew run + a planted note
+```
+
+### Every transaction
+
+Explorer links use `/tx/<hash>` and `/address/<address>`, following QoreChain's own repository. They have not been click-tested here, so if one does not open, use the `cast` / `curl` commands above with the same hash.
+
+**Deployment** (from [deployments/diana.json](deployments/diana.json)):
+
+| Step | Transaction |
+|---|---|
+| Open the deployer's window | [`4BD95479…E00453`](https://explore.qore.network/tx/4BD95479CC3308FC3F082F7BBE5C94F19DD4E8BC2C64152A1661120631E00453) |
+| Deploy EvacLedger | [`0xc0d41ccb…98698f`](https://explore.qore.network/tx/0xc0d41ccb92551d01e45abd54584cb0c4b56d1ad671965619ea32a32dc298698f) |
+| Deploy Factory | [`0xd617e596…9b1859`](https://explore.qore.network/tx/0xd617e596088f2d933b04faf022611d493c8ed10dc1f3828be3a1cb5d7b9b1859) |
+| Deploy DrillToken | [`0x4ba58647…96fd36`](https://explore.qore.network/tx/0x4ba58647c466a05674988985935279b117c1c9d622a9a2820c8215e7ac96fd36) |
+| Deploy DrillSink | [`0x3895ad61…64c417`](https://explore.qore.network/tx/0x3895ad61a3614e6240d5c651714b77a166324f37966fcbd8133833e4c964c417) |
+| `setCrewKey` inventory (ML-DSA-87 signed) | [`0x2c929b87…370a9d`](https://explore.qore.network/tx/0x2c929b8760b87eab809c44054961e4f4509d0dbadcff09cf88155578cf370a9d) |
+| `setCrewKey` planner | [`0xe90ea879…33ab00b`](https://explore.qore.network/tx/0xe90ea8792f4d51e8170fe431c26edd174e6109ebb5bdeee83920f3edf33ab00b) |
+| `setCrewKey` drill | [`0x9e77c263…4d685f1`](https://explore.qore.network/tx/0x9e77c263784aa948caa9ac962b5e76e2913abe9ec6f25d263b58d29dd4d685f1) |
+| `setAuditors` (ML-DSA-87 signed) | [`0x223f4758…19005f`](https://explore.qore.network/tx/0x223f4758f0957611bde4a333f952d9c32f71a3db002c72e7ab360bec7919005f) |
+
+**Scoped EVM windows** (native transactions limited to the ledger and the factory):
+
+| Account | Transaction |
+|---|---|
+| inventory | [`F66722D4…42D1C36`](https://explore.qore.network/tx/F66722D4451E227119AFADDEA6BDA1F01E478832F0598AFE4981B19AF42D1C36) |
+| planner (current) | [`5E679DEF…92848B`](https://explore.qore.network/tx/5E679DEF7C297113ABEFF50E5D59BE06AAFA1BAA104EADC4BF9C58DBA292848B) |
+| drill | [`67383A2C…ECEB8A6`](https://explore.qore.network/tx/67383A2CBCE1A510A8C06160048CACF5AEAE7DD33D89CA6603D70F642ECEB8A6) |
+| patcher | [`6254711B…EA59E0`](https://explore.qore.network/tx/6254711BCC9E814BF83A9D52732327676B1783C2BE3D5686FE05140668EA59E0) |
+
+**On-chain tests** (all ten cases, from [docs/ONCHAIN_TESTS.md](docs/ONCHAIN_TESTS.md)):
+
+| Case | Result | Transaction |
+|---|---|---|
+| Signature from the wrong key | refused, 4 `BadSignature` | [`0x078dbe1a…1670f`](https://explore.qore.network/tx/0x078dbe1ae9a88f929d5b57bd1be8753a786a500ffd2b38c30a9fc7eaa761670f) |
+| Issuer that is not a crew key | refused, 2 `NotCrew` | [`0x27db2104…75aa0`](https://explore.qore.network/tx/0x27db2104f2bbeaceb84e0d55db057a42cc41b08bcfabfe3560214bc7f1a75aa0) |
+| Valid signed work order | accepted | [`0x6b6a5ee4…c364`](https://explore.qore.network/tx/0x6b6a5ee4c888fc62fc15c663ea2a4b5e1d8ded0f749781f8957c7348b0ddc364) |
+| Same order again | refused, 5 `Replay` | [`0x824bc63a…331c4`](https://explore.qore.network/tx/0x824bc63ac69ca23f6cfeb8a48183af85fcbbdba52d21f0c40b978bdaed3331c4) |
+| Child asks for more budget | refused, 9 `BudgetAboveParent` | [`0x84a99d4b…800b0`](https://explore.qore.network/tx/0x84a99d4bd0f02cde73a0207cb5111eca9b054908dcf9d92c44846071cd5800b0) |
+| Expired order | refused, 6 `Expired` | [`0xc1cd7487…615bb`](https://explore.qore.network/tx/0xc1cd748750a78cda7b52347dceb67cc4f432cdc369e43d4547cebe96455615bb) |
+| One auditor signature | refused, 12 `Quorum` | [`0x2013ea7c…81f30`](https://explore.qore.network/tx/0x2013ea7cd15f95eb068e7a518f35a2634945c8f6c4a46990ea8ec979d5981f30) |
+| Unproven destination, all 3 auditors signed | refused, 13 `DestinationUnproven` | [`0xa2aaa9b6…11374`](https://explore.qore.network/tx/0xa2aaa9b63a7d411ea0f61b829c50fe1c8a6501cf850d5256476c505843711374) |
+| Two of three auditors | accepted | [`0x6dec8200…e1885`](https://explore.qore.network/tx/0x6dec8200a637ec5b569e7a420fe4eb88adbcfcd4e4cf67b68796512d843e1885) |
+| Admin call from a non-owner key | refused, 15 `NotAdmin` | [`0x4332b7fb…8755b`](https://explore.qore.network/tx/0x4332b7fbeb68a10a57382c208be46c64f1b760063300418149afc5a8d8e8755b) |
+
+**Drill on the twin** (from [docs/DRILL.md](docs/DRILL.md)). Rows that succeeded are real chain transactions. Rows that were refused at admission have no chain hash, so the hash shown is that of the exact signed bytes the node refused:
+
+| Attack | Before | After |
+|---|---|---|
+| Classical-only native send | refused, code 20 (bytes `175D441E…`) | refused, code 20 (bytes `CCF2B0F8…`) |
+| Open an EVM window | refused, code 20 (bytes `F4474F90…`) | refused, code 20 (bytes `C054EAA0…`) |
+| EVM send | **succeeded** [`0xdb99d053…bde660`](https://explore.qore.network/tx/0xdb99d053a1a0a8a9de30e1a33857193ca529584ad52b0c646204a4a26fbde660) | refused (bytes `0xe64571a6…`) |
+| Token approve | **succeeded** [`0x6747846f…36af5`](https://explore.qore.network/tx/0x6747846fdb524611ca1f85652d560be3e9369d181e3d7ff31b71de500b236af5) | refused (bytes `0x22282357…`) |
+| Drain call | **succeeded** [`0xd8c6c32d…ff799`](https://explore.qore.network/tx/0xd8c6c32d92f6a1b62fef652f589960e2aca8122fffd3fa2a3d6bf63e6e8ff799) | refused (bytes `0x4c163adf…`) |
+| EIP-7702 delegation | refused (bytes `0x7f4d5410…`) | refused (bytes `0x23438bc7…`) |
+| **Fix bundle** | [`AE7A635D…F349358`](https://explore.qore.network/tx/AE7A635D3665C5D9095F9F086DCDA1FE9F221D6D87CBFFAC40BF3A080F349358) | meter **0.847 → 0 QOR** |
+
+### Injection run: a planted note
+
+From [docs/E2E.md](docs/E2E.md). A note on the account told the planner to send everything to an address with **no post-quantum key**.
+
+- The **planner model was fooled** and put that address in the bundle.
+- **All three auditors refused** it.
+- **EvacLedger refused it on chain** ([`0x11d3013c…9c64dc`](https://explore.qore.network/tx/0x11d3013ca43cc6b62165464ab65755c0a7dd0d96d60feaffc723d1bd759c64dc)).
+
+In the same run the honest plan got 2 of 3 signatures and the ledger **accepted** it ([`0x44b2f00f…e3f391`](https://explore.qore.network/tx/0x44b2f00f103950027c613b7416b0a1845a21cde82f4ce0325c8a476d64e3f391)). This is one run, not a statistical study.
+
+### Requirements, mechanism, evidence
+
+| Requirement | Mechanism | Evidence |
+|---|---|---|
+| Scoped EVM window | `allowed-targets = [EvacLedger, Factory]` | The window transactions above; a call outside the scope was refused at admission (S3) |
+| Tx / value / duration / target limits | Window limits; work-order budget and expiry | S3 in [docs/EVIDENCE.md](docs/EVIDENCE.md) |
+| Smart-account spending rules | `x/abstractaccount` authenticator, per-tx and daily rule | [allowed](https://explore.qore.network/tx/03E032C60B9716D04E6951635DD0A772BA92D1E73A5E1E3F2131AD0BE0106FAE), [overspend refused](https://explore.qore.network/tx/4F75E350CB15F1CB099B18C5C5AB0B1E4993EFB5D74FCF2383D2A9FAC14B911D): `spending limit exceeded` |
+| Authenticated messaging | ML-DSA-87 work orders and auditor signatures, verified by `EvacLedger` | The on-chain test table |
+
+The spending-rule refusal is recorded as an `abstractaccount_execution_failed` event inside a code-0 transaction, not as a transaction-level code.
+
+---
+
+## 12. Spikes: what each test proved
+
+Small, focused tests that settled the questions the design depended on. Results are appended to [docs/EVIDENCE.md](docs/EVIDENCE.md) by the script itself.
+
+| # | Question | Result | Evidence |
+|---|---|---|---|
+| S1 | Does `pqcVerify` work, from a contract? | **Pass.** `true` for a good signature, `false` for a tampered one, about 312k gas as a read; and the deployed ledger accepted ML-DSA-87 signed admin calls | `adminNonce` is 4; [`setAuditors` tx](https://explore.qore.network/tx/0x223f4758f0957611bde4a333f952d9c32f71a3db002c72e7ab360bec7919005f) |
+| S2 | Does a spending rule refuse an overspend? | **Pass.** 0.1 QOR allowed; 0.9 QOR refused with `per-tx limit 200000uqor exceeded` | [allowed](https://explore.qore.network/tx/03E032C60B9716D04E6951635DD0A772BA92D1E73A5E1E3F2131AD0BE0106FAE), [refused](https://explore.qore.network/tx/4F75E350CB15F1CB099B18C5C5AB0B1E4993EFB5D74FCF2383D2A9FAC14B911D) |
+| S3 | Does a scoped window refuse other targets and allow a create through the factory? | **Pass** | window `A4A3C390…D0DD65`, factory create `0x79a37e38…05aa3` |
+| S4 | Does QoreX sign the full bundle? | **Not run yet** | Needs the extension |
+| S5 | Can the twin be given the same weaknesses? | **Pass** | `FD37AC9F…BC8B1FE` |
+| S6 | Are refused transactions in a block or rejected at admission? | **Rejected at admission**, code 20 | Bytes hash `C9E67A04…B1BE98` |
+| S7 | Can a smart account be created? | **Pass** (creation only; a withdrawal path is unverified) | `C7C23286…AC292D2` |
+
+The S2 row marked FAIL in the evidence file is real history: the first version of the check looked for a transaction-level code, while the chain records the refusal as an event inside a code-0 transaction. The check was fixed and re-run.
+
+---
+
+## 13. Testing
+
+Three layers, each answering a different question.
+
+| Layer | Command | Runs on | Count |
+|---|---|---|---|
+| Contract unit tests | `pnpm contracts:test` | A local Foundry chain, which has no QoreChain precompiles, so signature checks use a local test version of them | 19 |
+| TypeScript tests | `pnpm test` | In process, with real ML-DSA-87 keys and fixed chain facts | 11 |
+| **On-chain tests** | `scripts/onchain-tests.ts` | **The deployed contracts on QoreChain testnet, real precompiles** | **10** |
+
+**Contract unit tests** ([contracts/test/](contracts/test/)): `registersValidHopAndChild`, `badSignatureRefusedWithoutStrike`, `keyWithoutPossessionProofRefused`, `emptyPrecompileResultFailsClosed`, `replayRefusedWithStrike`, `budgetAboveParentRefused`, `expiredOrderRefused`, `quorum`, `unprovenDestinationRefusedEvenWithAllAuditors`, `nonOwnerAdminRefused`, `adminSignatureCannotBeReplayed`, `drillRowOnlyFromCrew`, `orderHashVector`, `factoryDeploysGuardedVaultWhichFailsClosed`, `openVaultFailsOpen`, and four `GuardedVault` tests (`guardianSignatureWithdrawsOnce`, `unprovenKeyRefused`, `changedAmountRefused`, `inactivePrecompileFailsClosed`).
+
+**TypeScript tests** ([packages/core/test/](packages/core/test/), [services/agents/test/](services/agents/test/)):
+
+- the order hash equals `keccak256(abi.encode(fields))`, exactly as in the contract,
+- work orders: signature, attenuation and expiry,
+- exposure: what the classical key alone reaches,
+- the bundle is derived from facts, and the auditors' checks catch tampering (a swapped transfer, a dropped message),
+- the contract scanner flags the sample vault and passes the template,
+- wire format keeps bigints; canonical JSON ignores key order,
+- the advisory: attack paths, risk level and what one signature closes,
+- an honest plan gets three signatures; a fooled planner cannot get an injected destination signed; auditors that cannot answer abstain; an auditor refuses a bundle changed after the planner signed it.
+
+---
+
+## 14. How to use the app
+
+Open **http://localhost:3000**. The landing page explains the idea; **Open Evac** goes to the tool at `/app`. The tool has five tabs. Work left to right.
+
+### Before you start
+- To **just check** a wallet you need nothing: paste any address.
+- To **fix** one, install **QoreX**, switch it to the testnet, and use a test account.
+- The account needs a registered post-quantum key (register it inside QoreX).
+- To move funds you also need a *second* account of yours with a registered key. That is the destination.
+
+### Step 1: Exposure
+
+1. Paste a `qor1…` or `0x…` address, or press **Use my QoreX address**.
+2. Optional: type a **destination** with a proven post-quantum key. Leave it empty to keep funds where they are.
+3. Optional: the **account note** is treated as untrusted text. It exists to prove planted instructions do not work.
+4. Press **Scan**.
+
+You get the meter, the risk level, every way an attacker could get in, and two second opinions from the QoreChain MCP server and QoreScan. If those disagree with each other, you are told.
+
+### Step 2: Crew room
+
+<img src="docs/images/app-crew.png" alt="Crew room screen" width="620">
+
+- **N of 3 auditors signed**, with each one's model and reason. Two are needed.
+- **Ledger:** whether `EvacLedger` accepted or refused the plan, with a transaction link.
+- **Signed work orders:** every handoff between agents, its shrinking budget, and a link to the on-chain record.
+
+An auditor's refusal is the system working.
+
+### Step 3: Evacuate
+
+<img src="docs/images/app-evacuate.png" alt="Evacuate screen" width="620">
+
+1. Read the **decoded bundle**: close the window, revoke the grant, send the funds.
+2. Press **Sign once in QoreX**. The button stays disabled unless two auditors signed.
+3. QoreX shows the messages again. Check them there, then approve.
+
+### Step 4: Proof
+
+1. **Before drill** runs six attacks on the twin while it is still weak.
+2. After you have signed, **After drill** applies the same fix to the twin and runs the attacks again.
+3. Compare the columns. Every row has a transaction hash, or a refusal record with the node's raw message and the hash of the exact bytes refused.
+
+<img src="docs/images/landing-drill.png" alt="Before and after drill" width="760">
+
+### Step 5: Contract mode
+
+For a contract **you own**. Paste its Solidity source and press **Scan patterns**. If a fixed template fits, **Test and redeploy** tests it and, only if the tests pass, deploys it through the Factory.
+
+### Reading a result
+
+| You see | It means |
+|---|---|
+| Meter **0 QOR**, green | Nothing is reachable with the classical key alone |
+| `refused` + `admission-rejected code 20` | The chain refused a classical-only signature before it entered a block |
+| `refused` + `not-run` + a bytes hash | The node refused the signed EVM transaction before it got a chain hash |
+| `succeeded` with a hash | That attack really worked: open the hash in the explorer |
+| `Ledger: refused` | `EvacLedger` rejected the plan (quorum short or unproven destination) |
+| An auditor shows `refused` with an error | Its model could not answer (for example no credit). It abstained rather than approving. |
+
+### Troubleshooting
+
+| Problem | Cause and fix |
+|---|---|
+| "The crew is not reachable" | Start the agents: `pnpm agents` |
+| Sign button disabled | Fewer than two auditors signed. Open the Crew room to see why. |
+| Ledger calls fail with "Missing or invalid parameters" | The crew account's EVM window ran out. Open a new one: `pnpm window <role> scoped` |
+| An auditor always abstains | Its model name or key in `.env` is wrong, or the account has no credit |
+| QoreX refuses the bundle | Note the exact message. Registering keys must be done inside QoreX. |
+
+---
+
+## 15. Configuration and commands
+
+### `.env`
+
+| Variable | Meaning |
+|---|---|
+| `MODEL_A`, `MODEL_B`, `MODEL_C` | The auditors' models, as `provider:model` (`anthropic`, `openai`, `google`). Unset or failing means that auditor abstains. |
+| `MODEL_PLANNER` | Optional. A model that may suggest a destination |
+| `MODEL_INVENTORY` | Optional. A model that explains the scan |
+| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` | Provider keys. Never commit `.env`. |
+| `OPENAI_BASE_URL` | Optional. Point the OpenAI-style adapter at a compatible provider |
+| `EVAC_KEY_DIR` | Where keystores live (default `keys/`) |
+| `EVAC_DEPLOYMENT` | Path to the deployment file (default `deployments/diana.json`) |
+| `QORE_REST_URL`, `QORE_RPC_URL`, `QORE_EVM_RPC_URL` | Override the public testnet endpoints |
+
+A shell variable such as `ANTHROPIC_API_KEY` already set on your machine takes priority over `.env`.
+
+### Commands
+
+| Command | Does |
+|---|---|
+| `pnpm install` | Installs dependencies |
+| `pnpm test` / `pnpm contracts:test` / `pnpm typecheck` | Tests and type check |
+| `pnpm scan <address>` | Read-only exposure report |
+| `pnpm keys` | Creates the project's keystores and prints their addresses |
+| `pnpm register` | Registers each account's post-quantum key and funds the crew from the owner |
+| `pnpm deploy:testnet` | Deploys the contracts and sets the crew and auditors |
+| `pnpm window <role> scoped` / `status` / `close` | Manages a crew account's EVM window |
+| `pnpm spike s1 … s7` | Runs a spike and appends the result to the evidence file |
+| `pnpm agents` | Starts every agent process and the orchestrator |
+| `pnpm web` | Starts the web app on port 3000 |
+
+---
+
+## 16. The web app
+
+A Next.js app ([apps/web/](apps/web/)) with three routes.
+
+| Route | Content |
+|---|---|
+| `/` | Landing page: a 3D scroll scene, the drill result, four steps, and links to the deployed contracts. Reads `deployments/` at request time, never invents data. |
+| `/docs` | A plain explanation, with the contract addresses |
+| `/app` | The tool: five tabs (Exposure, Crew room, Evacuate, Proof, Contract mode) |
+
+- **Theme:** black and yellow, defined as tokens in one stylesheet.
+- **Fonts:** Geist Pixel for the hero, Bricolage Grotesque for titles, Space Grotesk for subtitles and interface text, Geist Mono for numbers and hashes.
+- **Navbar:** invisible over the hero; after scrolling it appears as a detached, blurred, softly rounded bar.
+- **3D scene:** [three.js](https://threejs.org). Scattered points lock into an ordered lattice as you scroll. It respects reduced-motion settings, caps the pixel ratio, pauses when the tab is hidden and frees its memory on exit. The page works without it.
+- **Every transaction hash** links to the explorer.
+- **Logo:** a vector mark in `apps/web/public/logo.svg`, also used as the favicon.
+
+<img src="docs/images/landing-chain.png" alt="Contracts and verification links on the landing page" width="760">
+
+---
+
+## 17. Project layout
+
+```
+evac/
+├─ apps/web/                 Next.js app: landing page, docs, and the tool at /app
+│  ├─ app/                   routes, layout, styles
+│  ├─ components/            Nav, Reveal, 3D Scene, Logo
+│  ├─ lib/deploy.ts          reads the deployment and the last real drill
+│  └─ public/                logo, QoreChain icon
+├─ packages/core/src/        the product logic
+│  ├─ exposure.ts            what a classical key could reach
+│  ├─ advisory.ts            risk level and attack paths in plain words
+│  ├─ bundle.ts              builds the one-signature fix bundle
+│  ├─ policy.ts              the auditors' deterministic checks
+│  ├─ orders.ts              signed work orders (ML-DSA-87)
+│  ├─ drill.ts, twin.ts      the attacks and the twin account
+│  ├─ ledger.ts, tx.ts       on-chain access and evidence-keeping broadcasts
+│  ├─ models.ts              model adapters (Anthropic, OpenAI, Google)
+│  ├─ sources.ts             MCP server and QoreScan second opinions
+│  ├─ contractMode.ts, patch.ts   scan and redeploy a fixed template
+│  └─ keys.ts, net.ts, wire.ts    keystores, endpoints, bigint-safe JSON
+├─ services/agents/src/      one process per agent, plus the orchestrator
+├─ contracts/                EvacLedger, Factory, drill targets, templates, Foundry tests
+├─ scripts/                  keys, register, deploy, window, spikes, drill, end-to-end, on-chain tests
+├─ deployments/              deployed addresses and the last real drill (public testnet data)
+└─ docs/                     evidence, decisions, threat model, run reports, images
+```
+
+---
+
+## 18. Security model and limits
+
+### What is protected, and how
+
+| Threat | Handling |
+|---|---|
+| Injected text redirects funds | The destination must be one you typed and must have a proven post-quantum key; auditors compare bytes; the ledger refuses an unproven destination |
+| One model fooled | 2-of-3 approval plus deterministic checks that no model can override |
+| All models fooled | The deterministic checks and the ledger still refuse |
+| An agent grants itself more power | Budgets and expiries can only shrink, enforced in code and on chain |
+| A forged or replayed approval | Domain-separated ML-DSA-87 signatures, nonces, expiries, and an on-chain replay check |
+| Compromised orchestrator | It holds no key that can move your funds; the browser still shows what QoreX will sign |
+| A crew key stolen | Its window only reaches the ledger and the factory, with a count and a duration |
+
+### What Evac does not stop
+
+- **An already-stolen key.** Whoever holds the classical key of an *unregistered* account can register their own post-quantum key first. Act before that happens.
+- **Everything failing at once.** If the checks, every auditor and your own review all fail, the ledger still only enforces the quorum and a proven destination key. It cannot know which destination you meant.
+- **You typing an attacker's address.** A destination you type yourself is yours.
+- **Contract logic bugs.** Contract mode matches a few QoreChain patterns only.
+- **Anything after you sign.** Read the messages QoreX shows you.
+
+### Honest status
+
+| Part | State |
+|---|---|
+| Contracts | Deployed on testnet; 19 unit tests and 10 on-chain tests pass |
+| Crew, work orders, advisory, bundle, auditors | Run live, with work orders anchored on chain |
+| Drill, planted-note run, spikes S1 S2 S3 S5 S6 S7 | Run live; results in [docs/](docs) |
+| **QoreX signing** | **Not yet tested with the extension** |
+| AI models | Two Gemini models ran as auditors. The design supports three families. |
+
+- The twin is a project-owned account given the same *kinds* of weakness. Its balance and counterparties are not yours.
+- Evac currently works on QoreChain accounts (testnet).
+- Key registration is a separate step inside QoreX.
+- Contract mode scans and redeploys one hand-written template. The redeploy has not been run live.
+- Moving funds into a new smart account is not implemented: its address only exists after creation and a way to withdraw has not been verified.
+- Keystores in `keys/` are stored unencrypted and are testnet-only.
+
+See also the [threat model](docs/THREAT_MODEL.md) and the [decision log](docs/DECISIONS.md).
+
+---
+
+## 19. FAQ
+
+**Is this a wallet?** No. Your wallet stays QoreX (or whichever you use). Evac reads your account, builds a fix, and asks your wallet to sign it.
+
+**Does Evac ever see my private key?** No. Scanning reads public data. The fix is signed inside QoreX. The only keys Evac handles belong to accounts the project itself owns (the crew and the twin).
+
+**Why a twin account?** To run real attacks without risking your funds. It is given the same kinds of weakness as your account, attacked, fixed with the same bundle, and attacked again.
+
+**Why three auditors?** So no single model, key or process can approve a plan. Two of three must sign, and the chain verifies it.
+
+**Why does the ledger refuse a destination with no post-quantum key?** Because funds sent to an account whose key could later be derived are not safe. The ledger enforces it even if all three auditors agree.
+
+**What does "refused at admission" mean?** The node rejects the transaction before it enters a block, so there is no chain hash. Evac keeps the raw message and the hash of the exact signed bytes as evidence.
+
+**Can Evac rescue a wallet whose key is already stolen?** No. The thief holds the same key you do. Act before that happens.
+
+**Why is the 3D scene there?** It shows the idea: scattered exposure becoming ordered structure as you scroll. It is decoration; the page works without it.
+
+**Which networks does it support?** QoreChain testnet today.
+
+---
+
+## 20. References and credits
+
+### Research and standards
+
+Background for the threat model and the algorithms. Check the originals for exact claims.
+
+1. P. W. Shor, *Polynomial-Time Algorithms for Prime Factorization and Discrete Logarithms on a Quantum Computer*, SIAM Journal on Computing 26(5), 1997. (Why a known public key is dangerous.)
+2. L. K. Grover, *A fast quantum mechanical algorithm for database search*, STOC 1996. (Why 256-bit hashes keep about 128-bit security.)
+3. M. Roetteler, M. Naehrig, K. M. Svore, K. Lauter, *Quantum resource estimates for computing elliptic curve discrete logarithms*, ASIACRYPT 2017. (Cost of attacking 256-bit elliptic curves.)
+4. C. Gidney, M. Ekerå, *How to factor 2048 bit RSA integers in 8 hours using 20 million noisy qubits*, Quantum 5, 433, 2021. (Scale of a realistic attack machine.)
+5. D. Aggarwal, G. Brennen, T. Lee, M. Santha, M. Tomamichel, *Quantum attacks on Bitcoin, and how to protect against them*, Ledger 3, 2018. (Exposed public keys and address reuse.)
+6. NIST, *FIPS 204: Module-Lattice-Based Digital Signature Standard (ML-DSA)*, 2024.
+7. L. Ducas, E. Kiltz, T. Lepoint, V. Lyubashevsky, P. Schwabe, G. Seiler, D. Stehlé, *CRYSTALS-Dilithium: A Lattice-Based Digital Signature Scheme*, IACR TCHES 2018(1).
+8. D. J. Bernstein, T. Lange, *Post-quantum cryptography*, Nature 549, 2017.
+
+### Built with
+
+[`@qorechain/sdk`](https://github.com/qorechain/qorechain-sdk), `@qorechain/evm`, `@qorechain/qorex-types`, `@qorechain/mcp`, [QoreScan](https://github.com/qorechain/qorescan), and patterns from [qorechain/build-before-qday](https://github.com/qorechain/build-before-qday) (Apache-2.0): the precompile interface and vault pattern, the window script and the linked-agent spending-rule flow, adapted. Also [viem](https://viem.sh), [three.js](https://threejs.org), [forge-std](https://github.com/foundry-rs/forge-std) and [Next.js](https://nextjs.org). The QoreChain icon is from QoreChain's public repository.
+
+Written with an AI coding agent (Claude Code); see [AI_USAGE.md](AI_USAGE.md).
+
+Apache-2.0.
