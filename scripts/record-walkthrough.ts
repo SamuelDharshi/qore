@@ -11,7 +11,10 @@ import { homedir } from "node:os";
 
 const BASE = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 const OUT = "recordings";
-const FILE = `${OUT}/evac-walkthrough.webm`;
+// RECORD_SHORT=1 makes the 3-minute cut the submission form asks for: shorter holds and the
+// wait for the crew shown as a time-lapse (said so on screen). Everything shown is still real.
+const SHORT = process.env.RECORD_SHORT === "1";
+const FILE = `${OUT}/${SHORT ? "evac-pitch-3min" : "evac-walkthrough"}.webm`;
 const TWIN = "qor1dn36y662n0p7qjnlxq6e936zlqkxs56ndf2adx";
 const OWNER = "qor1a0t2e3hhn8xt8emrx8y5r0thhxv8w2g3r8merw";
 const VAULT = readFileSync("contracts/src/templates/OpenVault.sol", "utf8");
@@ -83,26 +86,31 @@ cdp.on("Page.screencastFrame", async (frame: { data: string; sessionId: number }
 // This ffmpeg build has no frame-rate filter, so a constant 25 fps is kept here: on a
 // wall-clock schedule, the latest screen frame is sent as many times as are due.
 const FPS = 25;
-let startedAt = 0;
+let virtual = 0; // seconds of video; runs slower than the clock during a time-lapse
+let lastTick = 0;
+let speed = 1;
 let written = 0;
 const pump = setInterval(() => {
   if (!lastFrame || ffmpeg.stdin.destroyed) return;
-  if (!startedAt) startedAt = Date.now();
-  const due = Math.floor(((Date.now() - startedAt) / 1000) * FPS) + 1;
+  const now = Date.now();
+  if (lastTick) virtual += (now - lastTick) / 1000 / speed;
+  lastTick = now;
+  const due = Math.floor(virtual * FPS) + 1;
   while (written < due) {
     ffmpeg.stdin.write(lastFrame);
     written++;
   }
 }, 15);
 await cdp.send("Page.startScreencast", { format: "jpeg", quality: 90, maxWidth: 1280, maxHeight: 720, everyNthFrame: 1 });
-const pause = (ms: number) => page.waitForTimeout(ms);
+const cut = (ms: number) => (SHORT ? Math.max(1800, Math.round(ms * 0.5)) : ms);
+const pause = (ms: number) => page.waitForTimeout(SHORT ? Math.round(ms * 0.5) : ms);
 const caption = async (text: string) => {
   await page.evaluate(`window.__caption && window.__caption(${JSON.stringify(text)})`);
 };
 /** Show a caption, hold it long enough to read, optionally keep doing something meanwhile. */
 const say = async (text: string, ms = 5200) => {
   await caption(text);
-  await pause(ms);
+  await page.waitForTimeout(cut(ms));
 };
 
 async function glide(target: Locator) {
@@ -117,7 +125,8 @@ async function click(target: Locator) {
   await target.click();
 }
 /** A continuous, eased scroll: this is what shows the 3D scene morphing. */
-async function slowScroll(toY: number, ms: number) {
+async function slowScroll(toY: number, ms0: number) {
+  const ms = SHORT ? Math.round(ms0 * 0.45) : ms0;
   await page.evaluate(`new Promise((resolve) => {
     const from = window.scrollY, to = ${toY}, duration = ${ms}, start = performance.now();
     const step = (now) => {
@@ -214,7 +223,12 @@ await type(page.getByPlaceholder("leave empty to keep funds here"), OWNER);
 await say("Optional: an account to move funds to. It must have a proven post-quantum key, or the plan is refused.", 5500);
 await click(page.getByRole("button", { name: "Scan", exact: true }));
 await caption("Now the real crew runs: it reads the chain, asks QoreChain's MCP server, plans the fix, and has three auditors check it.");
+if (SHORT) {
+  await caption("The crew works for about two minutes. Sped up here.");
+  speed = 14;
+}
 await page.getByText("Reachable with the classical key alone").waitFor({ timeout: 480_000 });
+speed = 1;
 await pause(1500);
 await say("The meter: how much an attacker holding only the old key could reach, right now.", 5200);
 await slowScroll(520, 2800);
@@ -254,7 +268,9 @@ await page.locator("textarea").fill(VAULT);
 await pause(1500);
 await click(page.getByRole("button", { name: "Scan patterns" }));
 await caption("Scanning with Evac's checks.");
+if (SHORT) speed = 6;
 await page.getByText("Fixed template available").waitFor({ timeout: 300_000 });
+speed = 1;
 await pause(1200);
 await slowScroll(430, 2500);
 await say("It found an admin that a stolen key controls, a check that fails open, and a missing proof of possession, and offers a fixed, tested replacement.", 7500);
