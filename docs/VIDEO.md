@@ -13,5 +13,5 @@ Record only what really happens. If a row succeeds or a step fails, fix it or sa
 | 2:40–2:50 | Meter and title | "Same attacker. Same key. Nothing left to take." |
 
 Notes:
-- The planted note only changes the plan if `MODEL_PLANNER` is set and is actually fooled. Do not stage it. If it is not fooled, show that, or show `pnpm injection` and say the planner was simulated.
+- The planted note only changes the plan if `MODEL_PLANNER` is set and the model is actually fooled. Do not stage it; show what happens. `docs/E2E.md` has a real run.
 - Say "twin account", not "your account", over the drill.

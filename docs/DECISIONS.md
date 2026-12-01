@@ -15,7 +15,7 @@
 | 11 | Not scaffolded with `create-qorechain-dapp`; no `@qorechain/react` or `qorex-rainbowkit` | QoreX cannot sign EVM transactions, so the page only needs the native provider. They are therefore not credited as used. |
 | 12 | One Next.js page with five screens (tabs) | Same screens, less code. |
 | 13 | `tsx` to run TypeScript | Plain Node 22.13 hit a require-cycle error loading the SDK's dependencies. |
-| 14 | `stub` model needs `EVAC_ALLOW_STUB=1` and shows as STUB | So a run without models cannot pass as an AI audit. |
+| 14 | An auditor with no model, or whose model errors, abstains and never approves | A run without working models cannot pass as an AI audit. |
 | 15 | Claude calls use the official SDK with server-side refusal fallback; OpenAI and Google use HTTP | Three families behind one small interface. |
 | 16 | Inventory calls the MCP server as an MCP client and runs QoreScan, as second opinions | A disagreement is shown to the user; the meter stays derived from one source. |
 | 17 | No funds move into a new smart account | Its address exists only after creation, it has no post-quantum key for the ledger to check, and the withdrawal path is unverified (spike S7 covers creation only). |
