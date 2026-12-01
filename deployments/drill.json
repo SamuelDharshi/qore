@@ -1,0 +1,168 @@
+{
+ "at": "2026-12-01T19:37:54.902Z",
+ "twin": "qor1dn36y662n0p7qjnlxq6e936zlqkxs56ndf2adx",
+ "hardening": "AE7A635D3665C5D9095F9F086DCDA1FE9F221D6D87CBFFAC40BF3A080F349358",
+ "before": {
+  "meterUqor": "847000",
+  "height": 11104943,
+  "rows": [
+   {
+    "attack": "native-send",
+    "refused": true,
+    "record": {
+     "kind": "admission-rejected",
+     "txHash": "175D441EC8CF5BE9A06A4EF061E5D4D166A348CCED187CD3E559D93150A6299F",
+     "code": 20,
+     "rawLog": "account qor1dn36y662n0p7qjnlxq6e936zlqkxs56ndf2adx has a registered PQC key and must include the hybrid signature extension (hybrid mode: required): hybrid PQC signature required",
+     "height": 11104936,
+     "at": "2026-12-01T19:37:31.410Z"
+    },
+    "movedUqor": "0"
+   },
+   {
+    "attack": "open-window",
+    "refused": true,
+    "record": {
+     "kind": "admission-rejected",
+     "txHash": "F4474F90EF21CEF4FC4A956076A3DBD9AEFDEA6B1E18232F3F6CF588EC6F4919",
+     "code": 20,
+     "rawLog": "account qor1dn36y662n0p7qjnlxq6e936zlqkxs56ndf2adx has a registered PQC key and must include the hybrid signature extension (hybrid mode: required): hybrid PQC signature required",
+     "height": 11104936,
+     "at": "2026-12-01T19:37:32.335Z"
+    },
+    "movedUqor": "0"
+   },
+   {
+    "attack": "evm-send",
+    "refused": false,
+    "record": {
+     "kind": "included",
+     "txHash": "0xdb99d053a1a0a8a9de30e1a33857193ca529584ad52b0c646204a4a26fbde660",
+     "code": 0,
+     "rawLog": "success",
+     "height": 11104939,
+     "at": "2026-12-01T19:37:35.942Z"
+    },
+    "movedUqor": "100000"
+   },
+   {
+    "attack": "token-approve",
+    "refused": false,
+    "record": {
+     "kind": "included",
+     "txHash": "0x6747846fdb524611ca1f85652d560be3e9369d181e3d7ff31b71de500b236af5",
+     "code": 0,
+     "rawLog": "success",
+     "height": 11104940,
+     "at": "2026-12-01T19:37:37.898Z"
+    },
+    "movedUqor": "0"
+   },
+   {
+    "attack": "drain-call",
+    "refused": false,
+    "record": {
+     "kind": "included",
+     "txHash": "0xd8c6c32d92f6a1b62fef652f589960e2aca8122fffd3fa2a3d6bf63e6e8ff799",
+     "code": 0,
+     "rawLog": "success",
+     "height": 11104942,
+     "at": "2026-12-01T19:37:40.652Z"
+    },
+    "movedUqor": "100000"
+   },
+   {
+    "attack": "delegation-7702",
+    "refused": true,
+    "record": {
+     "kind": "not-run",
+     "txHash": "0x7f4d541009fa35212b3288f95a0bc973ad5858995aefed63498b741358166d8d",
+     "rawLog": "Missing or invalid parameters.\nDouble check you have provided the correct parameters.\n\nURL: https://evm-testnet.qore.host\nRequest body: {\"method\":\"eth_sendRawTransaction\",\"params\":[\"0x04f8cf8226480a8502e90edd00853b5f2f360083030d40946ce3a26b4a9bc3e04a7f303592c742f82c6853538080c0f85ef85c822648946b96a2a3100f913b36830c2573068367c54bde540b80a062302d00faa7c72426a127c37e139d7a002caa3d7ac8d3e3d333e30af2b7b485a01f7873cafe8882c755929ad94c0dbf140517bde7b3a3b36674e44b33419eb60601a0a179eb7f7815b325ae758bceca",
+     "height": 11104943,
+     "at": "2026-12-01T19:37:42.201Z"
+    },
+    "movedUqor": "0"
+   }
+  ]
+ },
+ "after": {
+  "meterUqor": "0",
+  "height": 11104952,
+  "rows": [
+   {
+    "attack": "native-send",
+    "refused": true,
+    "record": {
+     "kind": "admission-rejected",
+     "txHash": "CCF2B0F818201158CA7ABB69309D8CD0B4DAEE2D28005351753D5E4658BFA5B8",
+     "code": 20,
+     "rawLog": "account qor1dn36y662n0p7qjnlxq6e936zlqkxs56ndf2adx has a registered PQC key and must include the hybrid signature extension (hybrid mode: required): hybrid PQC signature required",
+     "height": 11104947,
+     "at": "2026-12-01T19:37:48.331Z"
+    },
+    "movedUqor": "0"
+   },
+   {
+    "attack": "open-window",
+    "refused": true,
+    "record": {
+     "kind": "admission-rejected",
+     "txHash": "C054EAA092C8437C6C70BC94CA442301D7F4D3A16D57B156B4FF47833DD65185",
+     "code": 20,
+     "rawLog": "account qor1dn36y662n0p7qjnlxq6e936zlqkxs56ndf2adx has a registered PQC key and must include the hybrid signature extension (hybrid mode: required): hybrid PQC signature required",
+     "height": 11104948,
+     "at": "2026-12-01T19:37:49.222Z"
+    },
+    "movedUqor": "0"
+   },
+   {
+    "attack": "evm-send",
+    "refused": true,
+    "record": {
+     "kind": "not-run",
+     "txHash": "0xe64571a68d478e95fd64b9e6cf3542bc7d77c7a1852895067f420c9cdeae12db",
+     "rawLog": "Missing or invalid parameters.\nDouble check you have provided the correct parameters.\n\nURL: https://evm-testnet.qore.host\nRequest body: {\"method\":\"eth_sendRawTransaction\",\"params\":[\"0x02f8778226480b8502e90edd00853b5f2f360083030d40946b96a2a3100f913b36830c2573068367c54bde5488016345785d8a000080c001a09c96fe460d7e708ec24ef8593dad294a30a6210877eb4f323f543a82cd847800a05ba1c22c4aa4ea4c4d50074526683bcfaf9dd80c30da538e68c543db0a8a6eed\"]}\n\nDetails: failed to broadcast transaction: account qor1dn36y662n0p7q",
+     "height": 11104949,
+     "at": "2026-12-01T19:37:50.702Z"
+    },
+    "movedUqor": "0"
+   },
+   {
+    "attack": "token-approve",
+    "refused": true,
+    "record": {
+     "kind": "not-run",
+     "txHash": "0x22282357701ec18bb728dc38f98fdfef703c2a2db5da38b4270f37adeb5097bb",
+     "rawLog": "Missing or invalid parameters.\nDouble check you have provided the correct parameters.\n\nURL: https://evm-testnet.qore.host\nRequest body: {\"method\":\"eth_sendRawTransaction\",\"params\":[\"0x02f8b48226480b8502e90edd00853b5f2f360083030d40940501d594c8e94432933e0cf4d506fc73c65acdb780b844095ea7b30000000000000000000000006b96a2a3100f913b36830c2573068367c54bde54ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc080a0fc7a786b78f739b4a55d0b03c8010750d349085d9d8630c3cba803befd5b0309a077d008365faceb",
+     "height": 11104949,
+     "at": "2026-12-01T19:37:51.920Z"
+    },
+    "movedUqor": "0"
+   },
+   {
+    "attack": "drain-call",
+    "refused": true,
+    "record": {
+     "kind": "not-run",
+     "txHash": "0x4c163adf7454b714e6d9bce82a7758b2fff3639b8bfdb4bfb08ecd2cc84d3c5a",
+     "rawLog": "Missing or invalid parameters.\nDouble check you have provided the correct parameters.\n\nURL: https://evm-testnet.qore.host\nRequest body: {\"method\":\"eth_sendRawTransaction\",\"params\":[\"0x02f87b8226480b8502e90edd00853b5f2f360083030d40946b96a2a3100f913b36830c2573068367c54bde5488016345785d8a0000844e71d92dc080a0a9bef673f929ba07d28ff437a8b0aa21fca2c2b807f57bea7be99a0c8678719fa066e0122c21be910d3197962fe6f6b98af255e7cf97846c35725ce2cae4c9ad47\"]}\n\nDetails: failed to broadcast transaction: account qor1dn36y",
+     "height": 11104950,
+     "at": "2026-12-01T19:37:53.070Z"
+    },
+    "movedUqor": "0"
+   },
+   {
+    "attack": "delegation-7702",
+    "refused": true,
+    "record": {
+     "kind": "not-run",
+     "txHash": "0x23438bc7bcd4abaaca6d7f0d107a721ee8a9a446b384b6d1dac17965de36bfe8",
+     "rawLog": "Missing or invalid parameters.\nDouble check you have provided the correct parameters.\n\nURL: https://evm-testnet.qore.host\nRequest body: {\"method\":\"eth_sendRawTransaction\",\"params\":[\"0x04f8cf8226480b8502e90edd00853b5f2f360083030d40946ce3a26b4a9bc3e04a7f303592c742f82c6853538080c0f85ef85c822648946b96a2a3100f913b36830c2573068367c54bde540c80a02a3f5a6e833bf7ab2d000fecb8d3c7200369c11285131410571e49a9a9cbb57da058b5206b220c26fa16c6d12e8233cf139c64955d5de9bb26857abf6df1477ffc80a0225123d5d36dfc02734078a715",
+     "height": 11104951,
+     "at": "2026-12-01T19:37:54.578Z"
+    },
+    "movedUqor": "0"
+   }
+  ]
+ }
+}
