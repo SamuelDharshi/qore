@@ -22,7 +22,7 @@ if (role) {
   } else if (command === "scoped") {
     const d = deployment();
     if (!d) throw new Error("deploy first: pnpm deploy:testnet");
-    const maxTxs = BigInt(process.env.EVAC_WINDOW_TXS ?? "50");
+    const maxTxs = BigInt(process.env.EVAC_WINDOW_TXS ?? "500");
     const msg = openEvmWindowMsg({
       sender: account.cosmos,
       blocks: BigInt(process.env.EVAC_WINDOW_BLOCKS ?? "17280"),
