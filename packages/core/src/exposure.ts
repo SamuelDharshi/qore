@@ -91,7 +91,8 @@ export function computeExposure(f: AccountFacts): Exposure {
 }
 
 /** Accepts a qor1 or 0x address of the same unified account. */
-export function normaliseAddress(input: string): { cosmos: string; evm: string } {
+export function normaliseAddress(input: unknown): { cosmos: string; evm: string } {
+  if (typeof input !== "string") throw new Error("expected a qor1… or 0x… account address");
   const value = input.trim();
   if (/^0x[0-9a-fA-F]{40}$/.test(value)) return { cosmos: evmToQor(value), evm: value.toLowerCase() };
   if (/^qor1[a-z0-9]{38}$/.test(value)) return { cosmos: value, evm: bech32ToHex(value).toLowerCase() };

@@ -12,6 +12,7 @@ const run = promisify(execFile);
 
 export interface McpStatus {
   ok: boolean;
+  skipped?: boolean;
   error?: string;
   registered?: boolean;
   possessionProven?: boolean;
@@ -20,6 +21,7 @@ export interface McpStatus {
 
 export interface CbomSummary {
   ok: boolean;
+  skipped?: boolean;
   error?: string;
   components?: number;
   file?: string;
@@ -75,5 +77,6 @@ export async function cbom(address: string | null, solidity?: string): Promise<C
     return { ok: false, error: e instanceof Error ? e.message.split("\n")[0] : String(e) };
   } finally {
     rmSync(input, { force: true });
+    rmSync(file, { force: true });
   }
 }

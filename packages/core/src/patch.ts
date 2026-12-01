@@ -26,6 +26,9 @@ export async function testTemplate(): Promise<{ passed: boolean; summary: string
     const summary = stdout.split("\n").find((l) => l.startsWith("Suite result")) ?? "no test result";
     return { passed: /Suite result: ok\. [1-9]/.test(summary), summary: summary.trim() };
   } catch (e) {
+    if ((e as { code?: string }).code === "ENOENT") {
+      return { passed: false, summary: "the template test tool (forge) is not installed on this host" };
+    }
     const out = (e as { stdout?: string }).stdout || (e as Error).message;
     return { passed: false, summary: out.trim().split("\n").slice(-3).join(" ") };
   }
