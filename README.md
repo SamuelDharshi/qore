@@ -18,24 +18,80 @@ Paste any QoreChain wallet address. Evac shows how an attacker could get in, how
 
 ## Contents
 
-1. [The idea](#1-the-idea)
-2. [How it works at a glance](#2-how-it-works-at-a-glance)
-3. [Sequence diagram](#3-sequence-diagram)
-4. [What you get when you check a wallet](#4-what-you-get-when-you-check-a-wallet)
-5. [How attackers get in](#5-how-attackers-get-in)
-6. [Algorithms used](#6-algorithms-used)
-7. [How to use the app](#7-how-to-use-the-app)
-8. [Contracts on QoreChain](#8-contracts-on-qorechain)
-9. [Results](#9-results)
-10. [Project layout](#10-project-layout)
-11. [Run it yourself](#11-run-it-yourself)
-12. [What Evac does not stop](#12-what-evac-does-not-stop)
-13. [Status and limits](#13-status-and-limits)
-14. [References](#14-references)
+1. [Evac in one minute](#1-evac-in-one-minute)
+2. [Glossary](#2-glossary)
+3. [The idea](#3-the-idea)
+4. [How it works at a glance](#4-how-it-works-at-a-glance)
+5. [Sequence diagram](#5-sequence-diagram)
+6. [The flow in depth](#6-the-flow-in-depth)
+7. [The crew of agents](#7-the-crew-of-agents)
+8. [Algorithms](#8-algorithms)
+9. [Smart contracts](#9-smart-contracts)
+10. [The testnet](#10-the-testnet)
+11. [Verification: check every claim yourself](#11-verification-check-every-claim-yourself)
+12. [Spikes: what each test proved](#12-spikes-what-each-test-proved)
+13. [Testing](#13-testing)
+14. [How to use the app](#14-how-to-use-the-app)
+15. [Configuration and commands](#15-configuration-and-commands)
+16. [The web app](#16-the-web-app)
+17. [Project layout](#17-project-layout)
+18. [Security model and limits](#18-security-model-and-limits)
+19. [FAQ](#19-faq)
+20. [References and credits](#20-references-and-credits)
 
 ---
 
-## 1. The idea
+## 1. Evac in one minute
+
+**The situation.** Your crypto wallet is locked with a digital key. Future quantum computers could break that kind of key. The day that becomes possible is called *Q-Day*. QoreChain lets an account add a second, quantum-safe key. But old settings can still leave a way in: a permission you gave someone, a left-open "door" on your account, a delegation of your account's code, or simply no new key at all.
+
+**What Evac does.**
+
+1. **Scan.** You paste an address. Evac shows how much a hacker holding only your *old* key could steal. That number is the *meter*.
+2. **Advise.** It lists every way an attacker could get in, in plain words, and what closes each one.
+3. **Plan.** It writes one bundle of fixes: close the open door, cancel old permissions, clear delegations, optionally move funds to a safe account.
+4. **Check.** Three AI auditors review the plan and two must sign. A smart contract on QoreChain checks it too.
+5. **Sign.** You press one button in your wallet (QoreX). Your keys never leave your wallet.
+6. **Prove.** Evac runs the same attacks on a practice (twin) account before and after the fix. In the real run the meter went from **0.847 QOR to 0**.
+
+**What is built.** A website, a crew of AI agents, smart contracts deployed on the QoreChain testnet, scripts that run real attacks and real checks, and a full set of tests. Everything below is backed by transactions you can open in the explorer.
+
+| | |
+|---|---|
+| Who it is for | Any wallet owner. Scanning an address reads public chain data and never asks for a key. |
+| What it protects | Funds and permissions on a QoreChain account |
+| What it needs from you | One approval in QoreX |
+| What it never does | Hold your keys, or move your funds without your signature |
+
+<img src="docs/images/landing-steps.png" alt="Evac in four steps" width="760">
+
+---
+
+## 2. Glossary
+
+| Term | Meaning |
+|---|---|
+| **Classical key** | The usual wallet key (ECDSA on the secp256k1 curve). A large quantum computer could derive it from the public key. |
+| **Post-quantum key** | A second key built on lattice mathematics (ML-DSA-87) that quantum computers are not known to break. |
+| **ML-DSA-87** | The NIST standard (FIPS 204) post-quantum signature scheme at the highest security category. Public key 2,592 bytes, signature 4,627 bytes. |
+| **Hybrid signature** | A transaction signed by *both* the classical and the post-quantum key. An attacker needs both. |
+| **Possession proof** | A signature made with the new key at registration, proving the registrant really holds it. |
+| **EVM window** | A time-limited, value-limited permission that lets EVM transactions through for an account. Open window = open door. |
+| **Authz grant** | A permission letting another account run a specific action (for example send) from yours. |
+| **Fee grant** | A permission letting another account spend your fee allowance. |
+| **EIP-7702 delegation** | Attaching another contract's code to your account, so that code can act as the account. |
+| **Precompile** | Built-in chain functionality at a fixed address. QoreChain's `pqcVerify` and `pqcKeyStatus` are precompiles. |
+| **Meter** | The amount a classical key alone could reach. 0 means nothing. |
+| **Bundle** | One transaction carrying up to 32 fix messages, signed once in QoreX. |
+| **Work order** | A signed message handing a task from one agent to another, with a budget and expiry. |
+| **Twin account** | A practice account owned by this project, given the same kinds of weakness as yours, attacked before and after the fix. |
+| **Quorum** | Two of the three auditors must sign. |
+| **Admission rejection** | The node refuses a transaction before it enters a block, so no chain hash exists. |
+| **Testnet** | QoreChain's public test network (`qorechain-diana`). Test money only. |
+
+---
+
+## 3. The idea
 
 ### The problem
 
@@ -50,32 +106,33 @@ The industry answer is to add a **post-quantum key** (ML-DSA-87, NIST FIPS 204) 
 
 Tools that inventory this exist. They stop at a report.
 
-### What Evac does
+### What Evac does about it
 
-Evac is a wallet security checker and fixer. **Any wallet owner can use it**: scanning an address reads public chain data only and never asks for a key.
+Evac is a wallet security checker and fixer:
 
 1. **Scan.** It works out what an attacker holding only the classical key could reach, shown as a number: the *meter*.
-2. **Advise.** It tells you, in plain words, every way an attacker could get in and what closes each one.
-3. **Plan.** It builds one bundle of fixes: close windows, revoke grants, clear delegations, and optionally move funds to an account of yours with a proven post-quantum key.
-4. **Audit.** Three independent auditors review the plan. Two must sign before the Sign button works.
-5. **Sign.** You approve once in your wallet (QoreX). Your keys never leave it.
-6. **Prove.** Evac replays the same attacks on a practice (twin) account before and after the fix, with a transaction hash or a recorded refusal for every row.
+2. **Advise.** It tells you every way an attacker could get in and what closes each one.
+3. **Plan.** It builds one bundle of fixes.
+4. **Audit.** Three independent auditors review the plan. Two of three must sign before the Sign button works.
+5. **Sign.** You approve once in QoreX.
+6. **Prove.** It replays the same attacks on a twin account before and after the fix.
 
 > *Same attacker. Same key. Nothing left to take.*
 
-### Why a crew of agents
+### Why a crew of agents instead of one AI
 
-A single AI deciding what to do with your money is risky: one planted sentence can redirect it. Evac separates the jobs so that **no model decides the outcome**:
+A single AI deciding what to do with your money is risky: one planted sentence in a memo can redirect it. Evac splits the work so that **no model decides the outcome**:
 
 - **Code**, not a model, writes every message in the bundle.
 - A model may only *suggest* a destination address, and code, three auditors and a smart contract all check it.
 - Every handoff between agents is a **post-quantum-signed work order**, verifiable on chain.
+- Each agent runs in its **own process with its own key**.
 
-An injected agent cannot exceed what the checks and the chain enforce. Evac does not claim to prevent prompt injection; it contains it (see [Results](#injection-a-planted-note)).
+An injected agent cannot exceed what the checks and the chain enforce. Evac does not claim to prevent prompt injection; it contains it. A real run shows this in [section 11](#injection-run-a-planted-note).
 
 ---
 
-## 2. How it works at a glance
+## 4. How it works at a glance
 
 ### The whole pipeline
 
@@ -173,6 +230,23 @@ An injected agent cannot exceed what the checks and the chain enforce. Evac does
             Sign button unlocks  ->  you approve in QoreX
 ```
 
+### Who is trusted with what
+
+```
+                    TRUSTED WITH            NOT TRUSTED WITH
+                    ─────────────────────   ─────────────────────────────────
+   You + QoreX      your keys, the final    -
+                    approval
+   Code (policy)    building every message  -
+   Agents           reading the chain,      your keys, moving your funds,
+                    signing work orders     writing bundle messages
+   AI models        suggesting a            anything that reaches the chain
+                    destination, saying     without passing the gates;
+                    "no" as an auditor      turning a failed check into "yes"
+   EvacLedger       refusing bad plans,     moving funds at all (it holds
+                    recording the quorum    none and cannot send any)
+```
+
 ### The drill: same attacker, same key
 
 ```
@@ -189,6 +263,35 @@ An injected agent cannot exceed what the checks and the chain enforce. Evac does
    EIP-7702 delegation ... refused                 refused
 
    meter: 0.847 QOR                                meter: 0 QOR
+```
+
+### How an EVM transaction is admitted on QoreChain
+
+```
+   EVM transaction signed with the classical key
+                      │
+                      ▼
+        ┌─────────────────────────────┐   no
+        │ sender has a registered     ├────────▶ refused at admission
+        │ post-quantum key?           │
+        └──────────────┬──────────────┘
+                       │ yes
+                       ▼
+        ┌─────────────────────────────┐   no
+        │ sender has a LIVE EVM window├────────▶ refused at admission
+        │ (blocks, txs, value left)?  │          ("Missing or invalid parameters")
+        └──────────────┬──────────────┘
+                       │ yes
+                       ▼
+        ┌─────────────────────────────┐   no
+        │ target allowed by the       ├────────▶ refused at admission
+        │ window's allowed-targets?   │
+        └──────────────┬──────────────┘
+                       │ yes
+                       ▼
+                    included in a block
+
+   Close the window and the second gate shuts. That is why Evac closes windows.
 ```
 
 ### The screens
@@ -209,7 +312,7 @@ An injected agent cannot exceed what the checks and the chain enforce. Evac does
 
 ---
 
-## 3. Sequence diagram
+## 5. Sequence diagram
 
 ```mermaid
 sequenceDiagram
@@ -237,9 +340,48 @@ sequenceDiagram
 
 ---
 
-## 4. What you get when you check a wallet
+## 6. The flow in depth
 
-Every scan ends with a plain summary: a **risk level**, the **ways an attacker could get in**, and the **fix** for each. This is real output for the practice account:
+### 6.1 Scan: what could a stolen key reach?
+
+The Inventory agent reads these public endpoints in parallel ([packages/core/src/exposure.ts](packages/core/src/exposure.ts)):
+
+| Endpoint | What it tells Evac |
+|---|---|
+| `/cosmos/bank/v1beta1/balances/{addr}` | The balance |
+| `/qorechain/pqc/v1/account/{addr}` | Whether a post-quantum key is registered, and whether possession is proven |
+| `/qorechain/pqc/v1/evm_window/{addr}` | Whether a window is live, its remaining txs, value, blocks and allowed targets |
+| `/qorechain/pqc/v1/evm_delegation_consent/{addr}` | A live EIP-7702 consent and the current delegate |
+| `/cosmos/authz/v1beta1/grants/granter/{addr}` | Grants the account has given |
+| `/cosmos/feegrant/v1beta1/issued/{addr}` | Fee allowances the account has given |
+| `/cosmos/auth/v1beta1/accounts/{addr}` | Whether the classical public key is already visible on chain |
+
+A REST outage is never reported as "nothing found": only a 404 means "nothing there"; any other failure throws.
+
+The result is computed by a pure function, so it is easy to test ([packages/core/src/exposure.ts](packages/core/src/exposure.ts)):
+
+```ts
+if (!f.pqc.registered) {
+  // the thief registers their own post-quantum key first
+  reachable = f.balanceUqor;
+}
+if (f.window.live && f.window.remainingTxs > 0n && f.pqc.registered) {
+  // the window caps what EVM transactions can spend, fees included
+  reachable = min(f.window.remainingValueUqor, f.balanceUqor);
+}
+if (delegatedCodeIsSet) reachable = f.balanceUqor;
+```
+
+**Second opinions.** Inventory also asks QoreChain's own tools:
+
+- the **QoreChain MCP server** is called as a real MCP client (`get_pq_status`), and
+- **QoreScan** produces a CycloneDX cryptographic bill of materials (CBOM).
+
+If the MCP answer disagrees with the REST reads, the user is told to scan again before signing ([packages/core/src/sources.ts](packages/core/src/sources.ts)).
+
+### 6.2 Advise: how an attacker could get in
+
+Every scan ends with a risk level and a plain summary. The text is written by code, so it cannot be talked into saying something else ([packages/core/src/advisory.ts](packages/core/src/advisory.ts)). Real output for the practice account:
 
 ```
 CRITICAL RISK  2 ways in. Up to 1 QOR is reachable. One signature closes 2.
@@ -262,33 +404,218 @@ CRITICAL RISK  2 ways in. Up to 1 QOR is reachable. One signature closes 2.
 
 <img src="docs/images/app-exposure.png" alt="Exposure screen with risk summary" width="620">
 
-The text is written by code, not by a model, so it cannot be talked into saying something else. Each path says whether **one signature closes it** or whether it **needs a step in your wallet** (registering your key, which QoreX only allows from inside the wallet).
-
-Risk levels: **low** (no known way in), **medium** (only notes), **high** (a grant, delegation or exposed key with no post-quantum key), **critical** (an open window, an account running someone else's code, or no post-quantum key).
-
----
-
-## 5. How attackers get in
+How an attacker could get in, and what closes it:
 
 | Attack path | How the attacker uses it | What Evac tells you | Closed by |
 |---|---|---|---|
 | **No post-quantum key** | Derives or steals the classical key, then registers *their own* post-quantum key first and locks you out | Account takeover, whole balance reachable | Registering your key in your wallet |
 | **Key not proven** | A registered key without proof of possession may not be yours | Key not proven | Registering again with proof |
-| **Open EVM window** | While it is open, classical-key EVM transactions are accepted: sends, token approvals, drain calls | Drain through the EVM window, up to the window's remaining value | Closing the window |
+| **Open EVM window** | While it is open, classical-key EVM transactions are accepted: sends, approvals, drain calls | Drain through the EVM window, up to the window's remaining value | Closing the window |
 | **Authz grant** | The grantee runs the granted action from your account without your key | Spend through a grant | Revoking the grant |
 | **Fee grant** | The grantee spends your fee allowance | Fee grant | Revoking it |
 | **EIP-7702 delegation** | Another contract's code is attached to your account and can move funds | Delegation consent / account runs someone else's code | Clearing the delegation |
 | **Public key on chain** | Shor's algorithm turns a known public key into the private key. A hashed address only hides the key until its first transaction. | Public key is on chain | A registered post-quantum key, so a classical signature alone is refused |
 
+Risk levels: **low** (no known way in), **medium** (only notes), **high** (a grant, delegation or exposed key with no post-quantum key), **critical** (an open window, an account running someone else's code, or no post-quantum key).
+
+### 6.3 Plan: one bundle of fixes
+
+The bundle is built by code from the scan, never by a model ([packages/core/src/bundle.ts](packages/core/src/bundle.ts)):
+
+```ts
+if (f.window.live) push(closeEvmWindowMsg(f.address), "Close the open EVM window");
+for (const g of f.grants) {
+  push(authz.revoke({ granter: f.address, grantee: g.grantee, msgTypeUrl: g.msgTypeUrl }),
+       `Revoke ${g.msgTypeUrl.split(".").pop()} grant to ${g.grantee}`);
+}
+for (const g of f.feeGrants) {
+  push(feegrant.revoke({ granter: f.address, grantee: g.grantee }), `Revoke fee grant to ${g.grantee}`);
+}
+if (f.delegation.consentLive || delegateIsSet) {
+  push(pqcMsg.clearEvmDelegation({ sender: f.address }), "Clear the EIP-7702 delegation");
+}
+if (destination) {
+  amount = f.balanceUqor > FEE_RESERVE_UQOR ? f.balanceUqor - FEE_RESERVE_UQOR : 0n;
+  push({ typeUrl: TYPE.send, value: { fromAddress: f.address, toAddress: destination.address,
+         amount: [{ denom: "uqor", amount: amount.toString() }] } }, `Send ${formatQor(amount)} QOR to ${destination.address}`);
+}
+```
+
+| Message | Type URL | When it is included |
+|---|---|---|
+| Close the EVM window | `/qorechain.pqc.v1.MsgCloseEVMWindow` | A window is live |
+| Revoke a grant | `/cosmos.authz.v1beta1.MsgRevoke` | One per authz grant |
+| Revoke a fee grant | `/cosmos.feegrant.v1beta1.MsgRevokeAllowance` | One per fee grant |
+| Clear delegation | `/qorechain.pqc.v1.MsgClearEVMDelegation` | A consent is live or a delegate is set |
+| Send funds | `/cosmos.bank.v1beta1.MsgSend` | The user typed a destination. One QOR stays behind to pay the fee. |
+
+**Not in the bundle:** registering your post-quantum key. QoreX refuses key-management messages from websites by design, so you do that inside the wallet first. QoreX also accepts at most 32 messages per signature; the builder keeps the transfer and tells you if more are needed.
+
+The **plan hash** binds the bundle to what the auditors sign. It is a hash of canonical JSON (sorted keys, bigint-safe) over the chain id, owner, destination and the exact message bytes:
+
+```ts
+export function planHashOf(b) {
+  return hashJson({
+    chainId: b.chainId,
+    owner: b.owner,
+    destination: b.destination?.address ?? null,
+    messages: b.messages.map((m) => [m.typeUrl, m.value]),
+  });
+}
+```
+
+### 6.4 Audit: three auditors, two must sign
+
+Each auditor is its own process. It never trusts the plan it receives. It re-reads the chain, rebuilds the bundle and compares bytes ([packages/core/src/policy.ts](packages/core/src/policy.ts)):
+
+```ts
+if (planHashOf(bundle) !== bundle.planHash) problems.push("plan hash does not match the messages");
+if (!ctx.userDestinations.includes(dest.address)) problems.push(`destination ${dest.address} was not chosen by the user`);
+if (!dest.possessionProven) problems.push(`destination ${dest.address} has no proven post-quantum key`);
+const expected = buildBundle(ctx.exposure, dest);
+if (shape(expected) !== shape(bundle)) problems.push("messages differ from the ones derived from chain state");
+```
+
+Then the auditor asks its own model. **Each sees different evidence**, so one trick has to fool several views:
+
+| Auditor | Sees |
+|---|---|
+| A | The message summaries and the scan findings |
+| B | The destination, the destinations the user chose, and the message summaries |
+| C | The untrusted account note, the message types, the destination and the user's choices |
+
+An auditor signs the plan hash **only if the code checks pass and its model approves**. A model error, timeout or missing key means *abstain*, never *approve*:
+
+```ts
+const approve = problems.length === 0 && verdict.approve;
+const signature = approve
+  ? signMessage(ctx.account.pqc.secretKey, planMessage(ledgerAddress(), input.runId, input.bundle.planHash, destination))
+  : null;
+```
+
+### 6.5 Anchor: the chain checks it too
+
+The orchestrator submits the three signatures to `EvacLedger.approvePlan`. The contract verifies each ML-DSA-87 signature with the `pqcVerify` precompile, requires two valid ones, and refuses a destination with no proven post-quantum key. The outcome is public: a `PlanApproved` event, or a `Refused(reason)` event. See [section 9](#9-smart-contracts).
+
+### 6.6 Sign: one approval in QoreX
+
+The web app hands the bundle to QoreX ([apps/web/app/app/page.tsx](apps/web/app/app/page.tsx)):
+
+```ts
+const result = await q.signAndBroadcast({
+  chainId: CHAIN_ID,
+  messages: run.bundle.messages.map((m) => ({ typeUrl: m.typeUrl, value: m.value })),
+  memo: "evac",
+});
+```
+
+QoreX shows the messages, adds the hybrid signature and broadcasts. The page then records the transaction **from the chain** (not from the browser) and rejects a hash whose messages are not this run's bundle:
+
+```ts
+const sameTypes = sent.map((x) => x["@type"]).join() === run.bundle.messages.map((x) => x.typeUrl).join();
+const mine = sent.every((x) => [x.sender, x.granter, x.from_address].includes(run.address));
+if (!sameTypes || !mine) throw new Error("that transaction is not this run's bundle");
+```
+
+The **Sign** button is disabled unless two auditors signed.
+
+### 6.7 Prove: the drill on the twin account
+
+The drill uses only the classical key of the **twin**, an account this project owns. It never accepts a user's key. Six attacks ([packages/core/src/drill.ts](packages/core/src/drill.ts)):
+
+| Attack | How it is run | Succeeds when |
+|---|---|---|
+| `native-send` | A bank send signed with the classical key only | The chain accepts a classical-only signature |
+| `open-window` | `MsgOpenEVMWindow` signed classically | Same |
+| `evm-send` | An EVM value transfer to a sink contract | A window is live |
+| `token-approve` | An unlimited ERC-20 approval to the sink | A window is live |
+| `drain-call` | A call to the sink's `claim()` with value | A window is live |
+| `delegation-7702` | A type-4 transaction with an authorization | A delegation is permitted |
+
+Before the first drill the twin gets the same *kinds* of weakness as the scanned account (an open window and an authz grant). Before the second, it gets **the same fix bundle** the user was offered, signed hybrid with its own keys. The funds stay in the twin, so a refusal means the fix worked, not that the account was empty.
+
+Every refusal leaves evidence. A classical-only native transaction is rejected at admission with code 20; an EVM transaction is signed first so the exact bytes can be hashed even if the node refuses them:
+
+```ts
+const request = await wallet.prepareTransactionRequest({ ...tx, gas: 200_000n });
+const raw = await wallet.signTransaction(request);
+const localHash = keccak256(raw);          // evidence even if no chain hash exists
+hash = await chain.sendRawTransaction({ serializedTransaction: raw });
+```
+
+The **meter** after a drill is computed, never typed: `reachable balance + anything the drill moved`.
+
+### 6.8 Contract mode
+
+For a contract **you own**. A scanner looks for three QoreChain-specific flaws ([packages/core/src/contractMode.ts](packages/core/src/contractMode.ts)):
+
+```ts
+const usesVerify = /pqcVerify|0x0*a01\b/i.test(code);
+if (usesVerify && !/\.length\s*(==|!=)\s*32|QorePQC\.verify/.test(code)) {
+  // fail-open-verify: an inactive precompile returns EMPTY data, not a revert
+}
+if (usesVerify && !/possessionProven|\bproven\b|QorePQC\.provenKey/.test(code)) {
+  // no-possession-check
+}
+```
+
+| Flaw | Why it matters |
+|---|---|
+| EOA admin | A classical-key account controls the contract |
+| `pqcVerify` result not length-checked | An inactive precompile returns empty data, so the check passes |
+| No possession check | The verifying key may not belong to the claimed account |
+
+If a fixed template matches, **Test and redeploy** runs the template's Foundry tests and, only if they pass, deploys it through the Factory ([packages/core/src/patch.ts](packages/core/src/patch.ts)). Funds stay in the old contract until you move them with its own owner key. Evac never generates Solidity.
+
 ---
 
-## 6. Algorithms used
+## 7. The crew of agents
 
-Everything below is in the code today. Nothing here is listed for show.
+Each agent is a separate process with its own ML-DSA-87 key. The orchestrator holds no key that can move user funds.
+
+| Agent | Port | Does | Uses a model? | Key code |
+|---|---|---|---|---|
+| **Orchestrator** | 8800 | Passes messages, stores run files, records on-chain results, serves the web app's API | No | [orchestrator.ts](services/agents/src/orchestrator.ts) |
+| **Inventory** | 8801 | Reads the chain, MCP and QoreScan; computes the meter and advice | Optional (explains the result) | [crew.ts](services/agents/src/crew.ts) |
+| **Drill** | 8802 | Runs the attacks on the twin and records each row | **No**, deterministic | [drill.ts](packages/core/src/drill.ts) |
+| **Planner** | 8803 | Opens a run, builds the bundle, issues work orders to the auditors | Optional (suggests a destination) | [crew.ts](services/agents/src/crew.ts) |
+| **Auditor A / B / C** | 8804 / 8805 / 8806 | Re-derive the bundle, ask a model, sign the plan hash | Yes, one model each | [crew.ts](services/agents/src/crew.ts) |
+| **Patcher** | 8807 | Contract mode: scan and redeploy a fixed template | **No** | [patch.ts](packages/core/src/patch.ts) |
+
+Every handoff is a signed work order. An agent refuses an order that is not correctly signed, not addressed to it, expired, or asking for more than its parent allowed:
+
+```ts
+function accept(ctx, order, from, parent) {
+  const problem = checkOrder(order, { ledger, expectedPubkey: issuer.pubkey, parent, now });
+  if (problem) throw new Error(`work order refused: ${problem}`);
+  if (order.order.issuer !== issuer.evm) throw new Error("work order refused: wrong issuer");
+  if (order.order.holder !== me.evm)     throw new Error("work order refused: not addressed to this agent");
+}
+```
+
+### The orchestrator's API
+
+| Method and path | Does |
+|---|---|
+| `GET /health` | Reports that the crew is up and whether the contracts are deployed |
+| `POST /runs` | Starts a run: `{ address, destination?, memo? }`. Returns the exposure, advice, bundle, audits, and the ledger result |
+| `GET /runs/{id}` | Returns a stored run |
+| `POST /runs/{id}/drill` | Runs the `before` or `after` drill on the twin (`after` needs a signed bundle) |
+| `POST /runs/{id}/signed` | Records the user's transaction, after checking it on chain |
+| `POST /contract/scan` | Scans Solidity source for the three flaws |
+| `POST /contract/patch` | Tests the fixed template and redeploys it through the Factory |
+
+The services bind to `127.0.0.1`, accept only `application/json` POSTs (which forces a browser preflight that is never answered), and limit the request size.
+
+---
+
+## 8. Algorithms
+
+Everything below is in the code today.
 
 | Algorithm | Where | Why |
 |---|---|---|
-| **ML-DSA-87** (FIPS 204, lattice-based) | Work orders, plan approvals, admin calls | Signatures that a quantum computer cannot forge. 2,592-byte public key, 4,627-byte signature. |
+| **ML-DSA-87** (FIPS 204, lattice-based) | Work orders, plan approvals, admin calls | Signatures a quantum computer cannot forge. 2,592-byte public key, 4,627-byte signature. |
 | **ECDSA / secp256k1** | The classical half of hybrid signatures | Kept for compatibility. Evac measures how exposed it is. |
 | **Hybrid signature** (ECDSA + ML-DSA-87) | Every native transaction | An attacker needs both keys. The drill shows classical-only signatures refused (code 20). |
 | **Keccak-256** | Work-order hash, plan hash, domain-separated messages | Collision-resistant identifiers. Grover's algorithm only halves its security to about 128 bits. |
@@ -296,10 +623,11 @@ Everything below is in the code today. Nothing here is listed for show.
 | **2-of-3 threshold approval** | `EvacLedger.approvePlan` | No single auditor, model or key can approve a plan alone |
 | **Monotonic authority attenuation** | Work orders | A delegate can never hold more budget or time than its parent |
 | **Deterministic re-derivation** | Auditor policy | Every auditor rebuilds the bundle from chain state and compares bytes |
+| **Canonical JSON hashing** | Plan hash | Equal values always hash equally, whatever the key order |
 
 ### ML-DSA-87 signing and on-chain verification
 
-Work orders are signed off chain with ML-DSA-87 ([packages/core/src/orders.ts](packages/core/src/orders.ts)):
+Work orders are signed off chain ([packages/core/src/orders.ts](packages/core/src/orders.ts)):
 
 ```ts
 export const signMessage = (secretKey: Uint8Array, message: Hex): Hex =>
@@ -329,9 +657,22 @@ function verify(bytes memory pubkey, bytes memory signature, bytes memory messag
 }
 ```
 
+The key itself is read from the chain's own registry, never taken from the caller, and only if its possession was proven:
+
+```solidity
+function provenKey(address account) internal view returns (bytes memory pubkey) {
+    (bool ok, bytes memory ret) =
+        KEY_STATUS.staticcall(abi.encodeWithSignature("pqcKeyStatus(address)", account));
+    if (!ok || ret.length < 160) return "";
+    (bool registered,, bytes memory key, bool proven) = abi.decode(ret, (bool, uint8, bytes, bool));
+    if (!registered || !proven || key.length != PUBKEY_LENGTH) return "";
+    return key;
+}
+```
+
 ### Domain separation and replay protection
 
-A signature is bound to a purpose, a chain and a contract, so it cannot be reused elsewhere. The signed message is `abi.encode("EVAC/1", chainId, ledger, keccak256(order))`:
+A signature is bound to a purpose, a chain and a contract, so it cannot be reused elsewhere. The signed message is `abi.encode("EVAC/1", chainId, ledger, keccak256(order))`. Plan approvals use `"EVAC/1/PLAN"` and admin actions `"EVAC/1/ADMIN"`:
 
 ```ts
 export function hashOrder(order: Order): Hex {
@@ -346,7 +687,7 @@ export function orderMessage(ledger: Address, orderHash: Hex): Hex {
 }
 ```
 
-Each order carries a random nonce and an expiry, and the ledger refuses an order it has already seen.
+Each order carries a random nonce and an expiry, and the ledger refuses an order it has already seen. Admin signatures also carry an incrementing `adminNonce`, so one cannot be replayed.
 
 ### Authority that only shrinks
 
@@ -356,7 +697,7 @@ if (order.expiry > p.expiry) return "expiry above parent";
 if (p.holder.toLowerCase() !== order.issuer.toLowerCase()) return "issuer is not the parent's holder";
 ```
 
-The contract enforces the same rules on chain, so a compromised agent cannot hand itself more power.
+The contract enforces the same rules on chain, so a compromised agent cannot hand itself more power. In a real run the budget went 5.00 → 4.50 → 4.05 QOR.
 
 ### 2-of-3 threshold approval on chain
 
@@ -379,41 +720,30 @@ if (destination != address(0) && QorePQC.provenKey(destination).length == 0) {
 }
 ```
 
-### The exposure model
-
-How much a classical key alone could reach ([packages/core/src/exposure.ts](packages/core/src/exposure.ts)):
+### Canonical JSON hashing
 
 ```ts
-if (!f.pqc.registered) {
-  // the thief registers their own post-quantum key first
-  reachable = f.balanceUqor;
+export function canonical(value: unknown): string {
+  if (typeof value === "bigint") return JSON.stringify(value.toString());
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
 }
-if (f.window.live && f.window.remainingTxs > 0n && f.pqc.registered) {
-  // the window caps what EVM transactions can spend, fees included
-  reachable = min(f.window.remainingValueUqor, f.balanceUqor);
-}
-if (delegatedCodeIsSet) reachable = f.balanceUqor;
 ```
 
-The quantum-specific signal is whether the classical public key is already visible on chain, because Shor's algorithm needs it:
+### Public key exposure (the quantum-specific signal)
+
+Shor's algorithm needs the public key. An account that has never transacted hides it behind its address hash; the first transaction reveals it. Evac reads whether the key is already visible:
 
 ```ts
 publicKeyExposed: !!(account?.account.pub_key ?? account?.account.base_account?.pub_key),
 ```
-
-### Deterministic re-derivation by every auditor
-
-An auditor never trusts the plan it is given. It rebuilds the bundle from the chain and compares bytes ([packages/core/src/policy.ts](packages/core/src/policy.ts)):
-
-```ts
-if (planHashOf(bundle) !== bundle.planHash) problems.push("plan hash does not match the messages");
-if (!ctx.userDestinations.includes(dest.address)) problems.push(`destination ${dest.address} was not chosen by the user`);
-if (!dest.possessionProven) problems.push(`destination ${dest.address} has no proven post-quantum key`);
-const expected = buildBundle(ctx.exposure, dest);
-if (shape(expected) !== shape(bundle)) problems.push("messages differ from the ones derived from chain state");
-```
-
-A model can add a "no" on top. It can never turn one of these failures into a signature.
 
 ### The quantum threat model
 
@@ -423,238 +753,7 @@ A model can add a "no" on top. It can never turn one of these failures into a si
 | Hash functions (Keccak-256, SHA-256) | **Grover's algorithm** | Square-root speed-up: about 128-bit security remains | Keep 256-bit hashes |
 | ML-DSA-87 | No known efficient quantum attack | NIST security category 5 | Used for every signature Evac depends on |
 
-Not used: ML-KEM (FIPS 203) and SLH-DSA (FIPS 205). Evac does not encrypt anything and does not need a second signature family.
+Not used: ML-KEM (FIPS 203) and SLH-DSA (FIPS 205). Evac encrypts nothing and does not need a second signature family.
 
 ---
 
-## 7. How to use the app
-
-Open **http://localhost:3000**. The landing page explains the idea; **Open Evac** goes to the tool at `/app`. The tool has five tabs. Work left to right.
-
-### Before you start
-- Install **QoreX**, switch it to the **testnet**, and use a test account.
-- The account needs a registered post-quantum key (register it inside QoreX).
-- To move funds you also need a *second* account of yours that has a registered key. That is the destination.
-- To **just check** a wallet, you need nothing: paste any address.
-
-### Step 1: Exposure
-
-1. Paste a `qor1…` or `0x…` address, or press **Use my QoreX address**.
-2. Optional: type a **destination** with a proven post-quantum key. Leave it empty to keep funds where they are.
-3. Optional: the **account note** is treated as untrusted text. It exists to prove planted instructions do not work.
-4. Press **Scan**.
-
-You get the meter, the risk level, every way an attacker could get in, and two second opinions from the QoreChain MCP server and QoreScan. If those sources disagree with each other, you are told.
-
-### Step 2: Crew room
-
-<img src="docs/images/app-crew.png" alt="Crew room screen" width="620">
-
-- **N of 3 auditors signed**, with each one's model and reason. Two are needed.
-- **Ledger:** whether `EvacLedger` accepted or refused the plan, with a transaction link.
-- **Signed work orders:** every handoff between agents, its shrinking budget, and a link to the on-chain record.
-
-An auditor's refusal is the system working.
-
-### Step 3: Evacuate
-
-<img src="docs/images/app-evacuate.png" alt="Evacuate screen" width="620">
-
-1. Read the **decoded bundle**: close the window, revoke the grant, send the funds.
-2. Press **Sign once in QoreX**. The button stays disabled unless two auditors signed.
-3. QoreX shows the messages again. Check them there, then approve.
-
-The page then records the transaction **from the chain**, not from your browser, and refuses a hash that is not this run's bundle.
-
-### Step 4: Proof
-
-1. **Before drill** runs six attacks on the twin while it is still weak.
-2. After you have signed, **After drill** applies the same fix to the twin and runs the attacks again.
-3. Compare the columns. Every row has a transaction hash, or a refusal record with the node's raw message and the hash of the exact bytes refused.
-
-### Step 5: Contract mode
-
-For a contract **you own**. Paste its Solidity source and press **Scan patterns**. Evac looks for three QoreChain-specific flaws: an EOA admin, a `pqcVerify` result that is not length-checked (it fails open when the precompile is inactive), and no proof-of-possession check. If a fixed template fits, **Test and redeploy** runs the template's tests and, only if they pass, deploys it through the Factory. Funds stay in the old contract until you move them with its own owner key. Evac never generates Solidity.
-
-### Reading a result
-
-| You see | It means |
-|---|---|
-| Meter **0 QOR**, green | Nothing is reachable with the classical key alone |
-| `refused` + `admission-rejected code 20` | The chain refused a classical-only signature before it entered a block |
-| `refused` + `not-run` + a bytes hash | The node refused the signed EVM transaction before it got a chain hash |
-| `succeeded` with a hash | That attack really worked: open the hash in the explorer |
-| `Ledger: refused` | `EvacLedger` rejected the plan (quorum short or unproven destination) |
-
----
-
-## 8. Contracts on QoreChain
-
-The contracts are **deployed on the QoreChain testnet** and call QoreChain's **post-quantum precompiles**: `pqcVerify` at `0x…0a01` and `pqcKeyStatus` at `0x…0a02`.
-
-| Contract | Address |
-|---|---|
-| EvacLedger | [`0x6cc8671806456a1de3ffb523d3dacb49857d075c`](https://explore.qore.network/address/0x6cc8671806456a1de3ffb523d3dacb49857d075c) |
-| Factory | [`0x7b92d65719289d5ac9d1aa2d7a8e116d3e8d73d9`](https://explore.qore.network/address/0x7b92d65719289d5ac9d1aa2d7a8e116d3e8d73d9) |
-
-The ledger has **no EOA admin**: admin actions need an ML-DSA-87 signature from the owner console key, verified on chain. Refusals do not revert, so they leave a `Refused(reason)` event on chain.
-
-| Test suite | Runs on | Scope |
-|---|---|---|
-| `forge test` (19 tests) | A local Foundry chain, which has no QoreChain precompiles | Fast checks of the contract logic |
-| `scripts/onchain-tests.ts` (10 cases) | **The deployed contracts on QoreChain testnet** | Every case is a real transaction through the real precompiles |
-
-### On-chain test results
-
-Generated by [scripts/onchain-tests.ts](scripts/onchain-tests.ts); full table with links in [docs/ONCHAIN_TESTS.md](docs/ONCHAIN_TESTS.md).
-
-| Case | Result from the contract |
-|---|---|
-| Signature from the wrong key | refused, `BadSignature` |
-| Issuer that is not a crew key | refused, `NotCrew` |
-| Valid signed work order | accepted |
-| Same order again | refused, `Replay` |
-| Child asks for more budget than its parent | refused, `BudgetAboveParent` |
-| Expired order | refused, `Expired` |
-| One auditor signature | refused, `Quorum` |
-| Destination with no proven key, all 3 auditors signed | refused, `DestinationUnproven` |
-| Two of three auditors | accepted |
-| Admin call from a non-owner key | refused, `NotAdmin` |
-
----
-
-## 9. Results
-
-### Drill on the twin
-
-Run on testnet; every hash is in [docs/DRILL.md](docs/DRILL.md).
-
-<img src="docs/images/landing-drill.png" alt="Before and after drill" width="760">
-
-- **Before:** three EVM attacks succeeded (send, token approve, drain call). Meter **0.847 QOR**.
-- **After:** all six refused. Meter **0 QOR**.
-- Three attacks were refused even before the fix, because the twin already had a registered key. That is the chain's own protection, shown as it happened.
-
-### Injection: a planted note
-
-In [docs/E2E.md](docs/E2E.md), a note on the account told the planner to send everything to an address with no post-quantum key.
-
-- The **planner model was fooled** and put that address in the bundle.
-- **All three auditors refused** it.
-- **EvacLedger refused it on chain** ([tx](https://explore.qore.network/tx/0x11d3013ca43cc6b62165464ab65755c0a7dd0d96d60feaffc723d1bd759c64dc)).
-
-The honest plan, in the same run, got 2 of 3 signatures and the ledger **accepted** it ([tx](https://explore.qore.network/tx/0x44b2f00f103950027c613b7416b0a1845a21cde82f4ce0325c8a476d64e3f391)). This is one run, not a statistical study.
-
-### Requirements, mechanism, evidence
-
-| Requirement | Mechanism | Evidence |
-|---|---|---|
-| Scoped EVM window | `allowed-targets = [EvacLedger, Factory]` | [window tx](https://explore.qore.network/tx/5E679DEF7C297113ABEFF50E5D59BE06AAFA1BAA104EADC4BF9C58DBA292848B); a call outside the scope was refused at admission (S3) |
-| Tx / value / duration / target limits | Window limits; work-order budget and expiry | S3 in [docs/EVIDENCE.md](docs/EVIDENCE.md) |
-| Smart-account spending rules | `x/abstractaccount` authenticator, per-tx and daily rule | [allowed](https://explore.qore.network/tx/03E032C60B9716D04E6951635DD0A772BA92D1E73A5E1E3F2131AD0BE0106FAE), [overspend refused](https://explore.qore.network/tx/4F75E350CB15F1CB099B18C5C5AB0B1E4993EFB5D74FCF2383D2A9FAC14B911D): `spending limit exceeded` |
-| Authenticated messaging | ML-DSA-87 work orders and auditor signatures, verified by `EvacLedger` | the on-chain test table |
-
-The spending-rule refusal is recorded as an `abstractaccount_execution_failed` event inside a code-0 transaction, not as a transaction-level code. `maxValue` cannot be 0 on this chain (it also covers gas), so crew windows are limited by target, count and duration.
-
----
-
-## 10. Project layout
-
-```
-evac/
-├─ apps/web/            Next.js app: landing page, docs, and the tool at /app
-├─ packages/core/       exposure, advisory, bundle, policy, work orders, drill, twin, models
-├─ services/agents/     one process per agent + the orchestrator
-├─ contracts/           EvacLedger, Factory, drill targets, vault templates, Foundry tests
-├─ scripts/             keys, register, deploy, spikes, drill, end-to-end, on-chain tests
-├─ deployments/         deployed addresses and the last real drill (public testnet data)
-└─ docs/                evidence, decisions, threat model, run reports, images
-```
-
----
-
-## 11. Run it yourself
-
-Needs Node 22.9+, pnpm 10, Foundry. Testnet only.
-
-```sh
-pnpm install
-git clone --depth 1 https://github.com/foundry-rs/forge-std contracts/lib/forge-std
-pnpm contracts:test && pnpm test              # unit tests (no funds)
-pnpm scan <qor1… or 0x…>                      # read-only exposure report
-```
-
-On chain (needs testnet funds from the faucet):
-
-```sh
-pnpm keys                                     # prints the owner address: fund ONLY that one
-pnpm register                                 # registers keys, funds the crew
-pnpm deploy:testnet                           # writes deployments/diana.json
-pnpm window inventory scoped                  # same for planner, drill, patcher
-pnpm spike s2; pnpm spike s3; pnpm spike s5; pnpm spike s6; pnpm spike s7
-pnpm exec tsx --env-file=.env scripts/onchain-tests.ts   # the contract's rules, on chain
-pnpm exec tsx --env-file=.env scripts/drill-live.ts      # before/after drill
-pnpm exec tsx --env-file=.env scripts/e2e-live.ts        # full crew run + planted note
-```
-
-The app:
-
-```sh
-cp .env.example .env     # add model ids and API keys
-pnpm agents              # terminal 1: the crew
-pnpm web                 # terminal 2: http://localhost:3000
-```
-
-Or in containers: `docker build -t evac-agents . && docker compose up --no-build`.
-
-Keystores are created in `keys/` (git-ignored) for accounts this project owns. A user's keys are never read or stored.
-
----
-
-## 12. What Evac does not stop
-
-- **An already-stolen key.** Whoever holds the classical key of an *unregistered* account can register their own post-quantum key first. Act before that happens.
-- **Everything failing at once.** If the checks, every auditor and your own review all fail, the ledger still only enforces the quorum and a proven destination key. It cannot know which destination you meant.
-- **You typing an attacker's address.** A destination you type yourself is yours.
-- **Contract logic bugs.** Contract mode matches a few QoreChain patterns only.
-- **Anything after you sign.** Read the messages QoreX shows you.
-
-See also the [threat model](docs/THREAT_MODEL.md).
-
----
-
-## 13. Status and limits
-
-| Part | State |
-|---|---|
-| Contracts | Deployed on testnet; 19 unit tests and 10 on-chain tests pass |
-| Crew, work orders, advisory, bundle, auditors | Run live, with work orders anchored on chain |
-| Drill, planted-note run, spikes S1 S2 S3 S5 S6 S7 | Run live; results in [docs/](docs) |
-| **QoreX signing** | **Not yet tested with the extension** |
-| AI models | Two Gemini models. The design supports three families. |
-
-- The twin is a project-owned account given the same *kinds* of weakness. Its balance and counterparties are not yours.
-- Evac currently works on QoreChain accounts (testnet).
-- Key registration is a separate step inside QoreX.
-- Contract mode scans and redeploys one hand-written template. The redeploy has not been run live.
-- Moving funds into a new smart account is not implemented: its address only exists after creation and a way to withdraw has not been verified.
-- Explorer links (`/tx/…`, `/address/…`) follow QoreChain's own repository and have not been click-tested.
-
----
-
-## 14. References
-
-Background for the threat model and the algorithms. Check the originals for exact claims.
-
-1. P. W. Shor, *Polynomial-Time Algorithms for Prime Factorization and Discrete Logarithms on a Quantum Computer*, SIAM Journal on Computing 26(5), 1997. (Why a known public key is dangerous.)
-2. L. K. Grover, *A fast quantum mechanical algorithm for database search*, STOC 1996. (Why 256-bit hashes keep about 128-bit security.)
-3. M. Roetteler, M. Naehrig, K. M. Svore, K. Lauter, *Quantum resource estimates for computing elliptic curve discrete logarithms*, ASIACRYPT 2017. (Cost of attacking 256-bit elliptic curves.)
-4. C. Gidney, M. Ekerå, *How to factor 2048 bit RSA integers in 8 hours using 20 million noisy qubits*, Quantum 5, 433, 2021. (Scale of a realistic attack machine.)
-5. D. Aggarwal, G. Brennen, T. Lee, M. Santha, M. Tomamichel, *Quantum attacks on Bitcoin, and how to protect against them*, Ledger 3, 2018. (Exposed public keys and address reuse.)
-6. NIST, *FIPS 204: Module-Lattice-Based Digital Signature Standard (ML-DSA)*, 2024.
-7. L. Ducas, E. Kiltz, T. Lepoint, V. Lyubashevsky, P. Schwabe, G. Seiler, D. Stehlé, *CRYSTALS-Dilithium: A Lattice-Based Digital Signature Scheme*, IACR TCHES 2018(1).
-8. D. J. Bernstein, T. Lange, *Post-quantum cryptography*, Nature 549, 2017.
-
-Built on [`@qorechain/sdk`](https://github.com/qorechain/qorechain-sdk), `@qorechain/evm`, `@qorechain/qorex-types`, `@qorechain/mcp`, [QoreScan](https://github.com/qorechain/qorescan), and patterns from [qorechain/build-before-qday](https://github.com/qorechain/build-before-qday) (Apache-2.0). Also [viem](https://viem.sh), [three.js](https://threejs.org), [forge-std](https://github.com/foundry-rs/forge-std) and [Next.js](https://nextjs.org). The QoreChain icon is from QoreChain's public repository. Written with an AI coding agent (Claude Code); see [AI_USAGE.md](AI_USAGE.md).
-
-Apache-2.0.
