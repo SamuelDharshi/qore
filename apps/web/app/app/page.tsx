@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Logo } from "../../components/Logo";
 import { getQorexNative } from "@qorechain/qorex-types";
 
@@ -30,6 +30,43 @@ async function api(path: string, body?: unknown) {
   return value;
 }
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Scans and drills run on the server for a minute or more, longer than a free host
+ * or a proxy will hold one request. So they are started, then read until finished.
+ * A few failed reads in a row (for example while the host wakes up) are tolerated.
+ */
+async function pollRun(id: string, finished: (run: any) => boolean) {
+  let failures = 0;
+  for (let i = 0; i < 240; i++) {
+    let run: any;
+    try {
+      run = await api(`/runs/${id}`);
+      failures = 0;
+    } catch (e) {
+      if (++failures >= 6) throw e;
+      await sleep(3000);
+      continue;
+    }
+    if (run.status === "failed") throw new Error(run.error ?? "The run failed.");
+    if (run.drillError) throw new Error(run.drillError);
+    if (finished(run)) return run;
+    await sleep(2500);
+  }
+  throw new Error("The crew took too long. Try again.");
+}
+
+/** A model that could not answer abstains. Say so plainly instead of showing its raw error. */
+function auditorNote(a: any): string {
+  const reason = String(a.verdict?.reason ?? "");
+  if (!a.verdict?.abstained) return reason.slice(0, 150);
+  if (/credit balance|insufficient|billing/i.test(reason)) return "Its model account has no credit, so it abstained.";
+  if (/429|quota|rate.?limit/i.test(reason)) return "Its model was rate limited, so it abstained.";
+  if (/timeout|timed out|aborted/i.test(reason)) return "Its model timed out, so it abstained.";
+  return "Its model could not answer, so it abstained.";
+}
+
 const qor = (uqor: bigint | string | number) => (Number(uqor) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 6 });
 const short = (h: string) => `${h.slice(0, 10)}…${h.slice(-6)}`;
 const Tx = ({ hash }: { hash?: string }) =>
@@ -52,6 +89,30 @@ export default function Page() {
   const [source, setSource] = useState("");
   const [report, setReport] = useState<any>(null);
   const [guardian, setGuardian] = useState("");
+  const [last, setLast] = useState<any>(null);
+
+  // The last real drill, shown on the Proof page until this scan has its own.
+  useEffect(() => {
+    api("/drill/last").then(setLast).catch(() => {});
+  }, []);
+
+  // A run lives on the server. Its id in the address bar lets a reload bring it back.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("run");
+    if (!id) return;
+    api(`/runs/${id}`)
+      .then((r) => {
+        setAddress(r.address);
+        if (r.status === "running") {
+          task("The crew is working", async () => setRun(await pollRun(id, (x) => x.status !== "running")));
+          return;
+        }
+        setRun(r);
+        setDestination(r.userDestination ?? "");
+        setMemo(r.memo ?? "");
+      })
+      .catch(() => window.history.replaceState(null, "", window.location.pathname));
+  }, []);
   const [patched, setPatched] = useState<any>(null);
 
   async function task(label: string, fn: () => Promise<void>) {
@@ -81,12 +142,16 @@ export default function Page() {
 
   const scan = () =>
     task("The crew is working", async () => {
-      setRun(await api("/runs", { address, destination: destination || undefined, memo: memo || undefined }));
+      const started = await api("/runs", { address, destination: destination || undefined, memo: memo || undefined, async: true });
+      window.history.replaceState(null, "", `?run=${started.id}`);
+      const next = await pollRun(started.id, (x) => x.status !== "running");
+      setRun(next);
     });
 
   const drill = (phase: "before" | "after") =>
     task(`Running the ${phase} drill on the twin account`, async () => {
-      setRun(await api(`/runs/${run.id}/drill`, { phase }));
+      await api(`/runs/${run.id}/drill`, { phase, async: true });
+      setRun(await pollRun(run.id, (x) => !x.drillRunning && !!x.drills?.[phase]));
     });
 
   const sign = () =>
@@ -114,12 +179,15 @@ export default function Page() {
 
   const before = run?.drills?.before;
   const after = run?.drills?.after;
+  const useLast = !before && !after && !!last;
+  const shownBefore = useLast ? last.before : before?.result;
+  const shownAfter = useLast ? last.after : after?.result;
   const exposure = run?.exposure;
-  const Meter = ({ label, uqor, note }: { label: string; uqor?: bigint | string; note?: string }) => (
+  const Meter = ({ label, uqor, note, empty }: { label: string; uqor?: bigint | string; note?: string; empty?: string }) => (
     <div className="panel">
       <div className="dim">{label}</div>
       {uqor === undefined ? (
-        <div className="meter dim">not run</div>
+        <div className="meter dim">{empty ?? "—"}</div>
       ) : (
         <>
           <div className={`meter ${BigInt(uqor) > 0n ? "red" : "green"}`}>{qor(uqor)} QOR</div>
@@ -199,10 +267,10 @@ export default function Page() {
                 </div>
                 {run.sources && (
                   <div className="dim">
-                    <div>QoreChain MCP: {run.sources.mcp.ok ? "answered" : `failed (${run.sources.mcp.error})`}</div>
+                    <div>QoreChain MCP: {run.sources.mcp.ok ? "answered" : run.sources.mcp.skipped ? "skipped on this host" : `failed (${run.sources.mcp.error})`}</div>
                     <div>
                       QoreScan CBOM:{" "}
-                      {run.sources.cbom.ok ? `${run.sources.cbom.components} components` : `failed (${run.sources.cbom.error})`}
+                      {run.sources.cbom.ok ? `${run.sources.cbom.components} components` : run.sources.cbom.skipped ? "skipped on this host" : `failed (${run.sources.cbom.error})`}
                     </div>
                     {run.sources.disagreement && <div className="red">{run.sources.disagreement}</div>}
                   </div>
@@ -241,9 +309,11 @@ export default function Page() {
             <div className="grid">
               {run.audits.map((a: any) => (
                 <div className="panel" key={a.role}>
-                  <strong>{a.role}</strong> <span className={a.approve ? "green" : "red"}>{a.approve ? "signed" : "refused"}</span>
+                  <strong>{a.role}</strong> <span className={a.approve ? "green" : a.verdict?.abstained ? "amber" : "red"}>
+                      {a.approve ? "signed" : a.verdict?.abstained ? "abstained" : "refused"}
+                    </span>
                   <div className="mono dim">{a.verdict?.model ?? "no model"}</div>
-                  <div>{String(a.verdict?.reason ?? "").slice(0, 150)}</div>
+                  <div title={String(a.verdict?.reason ?? "")}>{auditorNote(a)}</div>
                   {a.problems?.map((p: string) => (
                     <div className="red" key={p}>
                       {p}
@@ -319,9 +389,14 @@ export default function Page() {
               After drill
             </button>
             <h2 className="sec">Same attacker, same key (twin account)</h2>
+            {useLast && (
+              <p className="dim">
+                Showing the last real drill on the practice account ({new Date(last.at).toLocaleString()}). Press <strong>Before drill</strong> to run one for this scan.
+              </p>
+            )}
             <div className="grid">
-              <Meter label="Before" uqor={before?.result.meterUqor} />
-              <Meter label="After" uqor={after?.result.meterUqor} />
+              <Meter label="Before" uqor={shownBefore?.meterUqor} empty="Press Before drill" />
+              <Meter label="After" uqor={shownAfter?.meterUqor} empty={run.signed?.code === 0 ? "Press After drill" : "Sign the bundle first"} />
             </div>
             <div className="panel scroll">
               <table>
@@ -336,12 +411,12 @@ export default function Page() {
                   {["native-send", "open-window", "evm-send", "token-approve", "drain-call", "delegation-7702"].map((attack) => (
                     <tr key={attack}>
                       <td>{attack}</td>
-                      {[before, after].map((d, i) => {
-                        const row = d?.result.rows.find((r: any) => r.attack === attack);
+                      {[shownBefore, shownAfter].map((d, i) => {
+                        const row = d?.rows.find((r: any) => r.attack === attack);
                         return (
                           <td key={i}>
                             {!row ? (
-                              <span className="dim">not run</span>
+                              <span className="dim">—</span>
                             ) : (
                               <>
                                 <span className={row.refused ? "green" : "red"}>{row.refused ? "refused" : "SUCCEEDED"}</span>{" "}
@@ -387,7 +462,7 @@ export default function Page() {
               ))}
               {report.cbom && (
                 <p className="dim">
-                  QoreScan CBOM: {report.cbom.ok ? `${report.cbom.components} components` : `failed (${report.cbom.error})`}
+                  QoreScan CBOM: {report.cbom.ok ? `${report.cbom.components} components` : report.cbom.skipped ? "skipped on this host" : `failed (${report.cbom.error})`}
                 </p>
               )}
               {report.template && (

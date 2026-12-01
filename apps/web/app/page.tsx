@@ -6,8 +6,6 @@ import { Reveal } from "../components/Reveal";
 import { SceneLoader } from "../components/SceneLoader";
 import { ATTACK_LABEL, addressUrl, deployed, lastDrill, qor, short, txUrl } from "../lib/deploy";
 
-export const dynamic = "force-dynamic";
-
 const STEPS = [
   { icon: ScanSearch, title: "Scan", text: "See what a stolen key could reach." },
   { icon: ListChecks, title: "Plan", text: "One bundle that closes the gaps." },

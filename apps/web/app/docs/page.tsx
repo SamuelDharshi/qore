@@ -3,7 +3,6 @@ import { Nav } from "../../components/Nav";
 import { addressUrl, deployed, txUrl } from "../../lib/deploy";
 
 export const metadata = { title: "Docs · Evac" };
-export const dynamic = "force-dynamic";
 
 export default function Docs() {
   const chain = deployed();
