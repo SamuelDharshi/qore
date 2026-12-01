@@ -47,6 +47,19 @@ export const privateKeyHex = (account: UnifiedAccount): Hex =>
 export const walletFor = (account: UnifiedAccount) =>
   createWalletClient({ account: privateKeyToAccount(privateKeyHex(account)), chain: diana, transport: http() });
 
+/**
+ * Gas limits, about twice what each call really needs (measured with eth_estimateGas:
+ * registerHop 314k, approvePlan with three signatures 636k). The chain charges at least
+ * half the limit, so an oversized limit is paid for even when it is not used.
+ */
+const GAS: Record<string, bigint> = {
+  registerHop: 650_000n,
+  approvePlan: 1_300_000n,
+  recordDrill: 200_000n,
+  setCrewKey: 1_200_000n,
+  setAuditors: 1_200_000n,
+};
+
 export interface Anchor {
   /** "accepted" / "refused" come from the contract's own events. */
   status: "accepted" | "refused" | "failed" | "off-chain";
@@ -64,7 +77,7 @@ export async function anchor(account: UnifiedAccount, functionName: string, args
       abi: ledgerAbi,
       functionName: functionName as never,
       args: args as never,
-      gas: 3_000_000n,
+      gas: GAS[functionName] ?? 3_000_000n,
     });
     const receipt = await publicClient().waitForTransactionReceipt({ hash, timeout: 60_000 });
     if (receipt.status !== "success") return { status: "failed", txHash: hash, detail: "reverted" };
