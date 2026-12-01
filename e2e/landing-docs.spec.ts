@@ -55,7 +55,7 @@ test.describe("LND: landing page", () => {
     expect(hrefs).toContain(`${EXPLORER}/address/${d.ledger}?network=testnet`);
     expect(hrefs).toContain(`${EXPLORER}/address/${d.factory}?network=testnet`);
     for (const h of hrefs) {
-      expect(h, "explorer links must be tx or address links").toMatch(/explore\.qore\.network\/(tx\/(0x[0-9a-f]{64}|[0-9A-F]{64})|address\/0x[0-9a-f]{40}|)$/);
+      expect(h, "explorer links must be tx or address links").toMatch(/explore\.qore\.network\/(tx\/(0x[0-9a-f]{64}|[0-9A-F]{64})|address\/0x[0-9a-f]{40}|\/?)(\?network=testnet)?$/);
     }
     await expect(page.locator('a[href^="https://explore.qore.network/"]').first()).toHaveAttribute("target", "_blank");
   });
