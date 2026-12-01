@@ -32,6 +32,8 @@ services:
       - key: QORESCAN_CACHE_DIR
         value: /tmp/qorescan
       # Auditor models. A blank one abstains. Do not set a model whose account has no credit.
+      - key: MODEL_A
+        value: google:gemma-4-31b-it
       - key: MODEL_B
         value: google:gemini-3.1-flash-lite
       - key: MODEL_C
