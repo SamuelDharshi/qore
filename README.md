@@ -10,6 +10,8 @@ Paste any QoreChain wallet address. Evac shows how an attacker could get in, how
 
 **Live: [evac.luffyy.tech](https://evac.luffyy.tech)** · **[Watch the video (under 3 minutes)](https://youtu.be/afutcqTUjwE)**
 
+[![Built on QoreChain](https://build.qorechain.io/badge/evac.svg)](https://build.qorechain.io/p/evac)
+
 [![Watch the Evac video](https://img.youtube.com/vi/afutcqTUjwE/hqdefault.jpg)](https://youtu.be/afutcqTUjwE)
 
 *Currently runs on the QoreChain testnet · An inventory aid, not a certification*
