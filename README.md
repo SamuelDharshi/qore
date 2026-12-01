@@ -8,6 +8,8 @@
 
 Paste any QoreChain wallet address. Evac shows how an attacker could get in, how serious it is, and builds one fix for you to approve in your own wallet. Then it proves the fix works by replaying the attacks.
 
+**Live: [evac.luffyy.tech](https://evac.luffyy.tech)**
+
 *Currently runs on the QoreChain testnet · An inventory aid, not a certification*
 
 <img src="docs/images/landing-hero.png" alt="Evac landing page" width="860">
@@ -1142,7 +1144,7 @@ Three layers, each answering a different question.
 
 ## 14. How to use the app
 
-Open **http://localhost:3000**. The landing page explains the idea; **Open Evac** goes to the tool at `/app`. The tool has five tabs. Work left to right.
+Open **https://evac.luffyy.tech** (or **http://localhost:3000** for a local run). The landing page explains the idea; **Open Evac** goes to the tool at `/app`. The tool has five tabs. Work left to right.
 
 ### Before you start
 - To **just check** a wallet you need nothing: paste any address.
