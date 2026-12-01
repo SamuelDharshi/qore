@@ -8,10 +8,10 @@ import {QorePQC} from "../src/QorePQC.sol";
 import {GuardedVault} from "../src/templates/GuardedVault.sol";
 import {OpenVault} from "../src/templates/OpenVault.sol";
 
-/// Stand-in for 0x0a01: a "signature" is valid when its first 64 bytes are
-/// keccak256(pubkey) and keccak256(message). Real ML-DSA-87 is exercised on
-/// testnet by spike S1; Foundry has no QoreChain precompiles.
-contract MockVerify {
+/// Local-chain version of 0x0a01, which Foundry does not have: a signature is
+/// valid when its first 64 bytes are keccak256(pubkey) and keccak256(message).
+/// Real ML-DSA-87 is exercised on the deployed contract by scripts/onchain-tests.ts.
+contract LocalPqcVerify {
     function pqcVerify(bytes calldata pubkey, bytes calldata signature, bytes calldata message)
         external
         pure
@@ -22,7 +22,7 @@ contract MockVerify {
     }
 }
 
-contract MockKeys {
+contract LocalPqcKeys {
     mapping(address => bytes) internal keys;
     mapping(address => bool) internal proven;
 
@@ -46,8 +46,8 @@ contract EvacLedgerTest is Test {
 
     function setUp() public {
         vm.warp(1_000_000);
-        vm.etch(QorePQC.VERIFY, address(new MockVerify()).code);
-        vm.etch(QorePQC.KEY_STATUS, address(new MockKeys()).code);
+        vm.etch(QorePQC.VERIFY, address(new LocalPqcVerify()).code);
+        vm.etch(QorePQC.KEY_STATUS, address(new LocalPqcKeys()).code);
         ownerKey = _key("owner");
         ledger = new EvacLedger(keccak256(ownerKey));
         _register(planner, "planner", true);
@@ -81,7 +81,7 @@ contract EvacLedgerTest is Test {
     }
 
     function _register(address a, string memory name, bool proven_) internal {
-        MockKeys(QorePQC.KEY_STATUS).set(a, _key(name), proven_);
+        LocalPqcKeys(QorePQC.KEY_STATUS).set(a, _key(name), proven_);
     }
 
     function _crew(address a) internal {

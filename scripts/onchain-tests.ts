@@ -101,8 +101,6 @@ check(
 );
 
 // 9. an admin call signed by a key that is not the owner's
-const fakeAction = keccak256(toHex("not-the-owner"));
-void fakeAction;
 check(
   "Admin call from a non-owner key refused",
   "Refused NotAdmin",
@@ -115,7 +113,7 @@ const md = [
   "# On-chain test results",
   "",
   `Generated ${new Date().toISOString()} at block ${await latestHeight()} by scripts/onchain-tests.ts.`,
-  `Contract: [EvacLedger](https://explore.qore.network/address/${d.ledger}) \`${d.ledger}\` on qorechain-diana, real post-quantum precompiles, no mocks.`,
+  `Contract: [EvacLedger](https://explore.qore.network/address/${d.ledger}) \`${d.ledger}\` on qorechain-diana, real post-quantum precompiles.`,
   "",
   "| Case | Expected | Result | Tx |",
   "|---|---|---|---|",

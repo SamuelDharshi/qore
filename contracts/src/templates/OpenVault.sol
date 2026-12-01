@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.24;
 
-/// DELIBERATELY VULNERABLE demo input for contract mode. Never deploy with value.
+/// Intentionally vulnerable sample for contract mode's scanner. Never deploy with value.
 /// Flaws: EOA admin, pqcVerify return data not length-checked, and no
 /// possessionProven check.
 contract OpenVault {

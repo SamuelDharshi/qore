@@ -4,7 +4,7 @@ pragma solidity 0.8.24;
 import {Test} from "forge-std/Test.sol";
 import {GuardedVault} from "../src/templates/GuardedVault.sol";
 import {QorePQC} from "../src/QorePQC.sol";
-import {MockKeys, MockVerify} from "./EvacLedger.t.sol";
+import {LocalPqcKeys, LocalPqcVerify} from "./EvacLedger.t.sol";
 
 /// The gate for contract mode: the patcher deploys only if these pass.
 contract GuardedVaultTest is Test {
@@ -14,10 +14,10 @@ contract GuardedVaultTest is Test {
     bytes key;
 
     function setUp() public {
-        vm.etch(QorePQC.VERIFY, address(new MockVerify()).code);
-        vm.etch(QorePQC.KEY_STATUS, address(new MockKeys()).code);
+        vm.etch(QorePQC.VERIFY, address(new LocalPqcVerify()).code);
+        vm.etch(QorePQC.KEY_STATUS, address(new LocalPqcKeys()).code);
         key = new bytes(2592);
-        MockKeys(QorePQC.KEY_STATUS).set(guardian, key, true);
+        LocalPqcKeys(QorePQC.KEY_STATUS).set(guardian, key, true);
         vault = new GuardedVault(guardian);
         vm.deal(address(vault), 2 ether);
     }
@@ -42,7 +42,7 @@ contract GuardedVaultTest is Test {
 
     function test_unprovenKeyRefused() public {
         bytes memory sig = _sign(vault.withdrawalMessage(to, 1 ether, 0));
-        MockKeys(QorePQC.KEY_STATUS).set(guardian, key, false);
+        LocalPqcKeys(QorePQC.KEY_STATUS).set(guardian, key, false);
         vm.expectRevert(GuardedVault.GuardianKeyNotProven.selector);
         vault.withdraw(to, 1 ether, sig);
     }

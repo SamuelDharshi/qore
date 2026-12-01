@@ -1,7 +1,7 @@
 # On-chain test results
 
 Generated 2026-12-01T20:34:27.686Z at block 11107273 by scripts/onchain-tests.ts.
-Contract: [EvacLedger](https://explore.qore.network/address/0x6cc8671806456a1de3ffb523d3dacb49857d075c) `0x6cc8671806456a1de3ffb523d3dacb49857d075c` on qorechain-diana, real post-quantum precompiles, no mocks.
+Contract: [EvacLedger](https://explore.qore.network/address/0x6cc8671806456a1de3ffb523d3dacb49857d075c) `0x6cc8671806456a1de3ffb523d3dacb49857d075c` on qorechain-diana, real post-quantum precompiles.
 
 | Case | Expected | Result | Tx |
 |---|---|---|---|
