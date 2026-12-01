@@ -8,7 +8,9 @@
 
 Paste any QoreChain wallet address. Evac shows how an attacker could get in, how serious it is, and builds one fix for you to approve in your own wallet. Then it proves the fix works by replaying the attacks.
 
-**Live: [evac.luffyy.tech](https://evac.luffyy.tech)**
+**Live: [evac.luffyy.tech](https://evac.luffyy.tech)** · **[Watch the video (under 3 minutes)](https://youtu.be/afutcqTUjwE)**
+
+[![Watch the Evac video](https://img.youtube.com/vi/afutcqTUjwE/hqdefault.jpg)](https://youtu.be/afutcqTUjwE)
 
 *Currently runs on the QoreChain testnet · An inventory aid, not a certification*
 
