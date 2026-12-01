@@ -137,3 +137,7 @@ footer.lp-foot { position: relative; z-index: 1; overflow: hidden; border-top: 1
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 h2.sec { font-size: 18px; margin: 24px 0 8px; }
+
+.paths { display: grid; gap: 10px; margin: 14px 0; }
+.path { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: #0a0a09; }
+.path-title { font-family: var(--font-title), sans-serif; font-weight: 600; margin-bottom: 2px; }

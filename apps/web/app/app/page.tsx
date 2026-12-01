@@ -182,14 +182,21 @@ export default function Page() {
             <>
               <Meter label="Reachable with the classical key alone" uqor={exposure.reachableUqor} note={exposure.basis} />
               <div className="panel">
-                <p>{run.explanation}</p>
-                <ul>
-                  {exposure.findings.map((f: any, i: number) => (
-                    <li key={i} className={f.severity === "critical" ? "red" : f.severity === "high" ? "amber" : "dim"}>
-                      {f.text}
-                    </li>
+                <p>
+                  <strong className={run.advice.level === "low" ? "green" : run.advice.level === "medium" ? "amber" : "red"}>
+                    {run.advice.level.toUpperCase()} RISK
+                  </strong>{" "}
+                  {run.advice.summary}
+                </p>
+                <div className="paths">
+                  {run.advice.paths.map((p: any) => (
+                    <div className="path" key={p.id}>
+                      <div className="path-title">{p.title}</div>
+                      <div className="dim">{p.how}</div>
+                      <div className="amber">Fix: {p.fix}{p.closedByBundle ? "" : " (in your wallet)"}</div>
+                    </div>
                   ))}
-                </ul>
+                </div>
                 {run.sources && (
                   <div className="dim">
                     <div>QoreChain MCP: {run.sources.mcp.ok ? "answered" : `failed (${run.sources.mcp.error})`}</div>
