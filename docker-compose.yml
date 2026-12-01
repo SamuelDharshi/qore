@@ -1,0 +1,116 @@
+# Each agent is its own container and sees only its own keystore.
+# Run pnpm keys first. Only the orchestrator is published, on localhost.
+x-base: &base
+  build: .
+  image: evac-agents
+
+services:
+  inventory:
+    <<: *base
+    command: ["node", "--import", "tsx", "services/agents/src/agent.ts", "inventory"]
+    environment:
+      HOST: 0.0.0.0
+      MODEL_INVENTORY: ${MODEL_INVENTORY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      EVAC_ALLOW_STUB: ${EVAC_ALLOW_STUB:-}
+    volumes:
+      - ./keys/public.json:/app/keys/public.json:ro
+      - ./keys/inventory.json:/app/keys/inventory.json:ro
+      - ./deployments:/app/deployments:ro
+  drill:
+    <<: *base
+    command: ["node", "--import", "tsx", "services/agents/src/agent.ts", "drill"]
+    environment:
+      HOST: 0.0.0.0
+    volumes:
+      - ./keys/public.json:/app/keys/public.json:ro
+      - ./keys/drill.json:/app/keys/drill.json:ro
+      - ./keys/twin.json:/app/keys/twin.json:ro
+      - ./deployments:/app/deployments:ro
+  planner:
+    <<: *base
+    command: ["node", "--import", "tsx", "services/agents/src/agent.ts", "planner"]
+    environment:
+      HOST: 0.0.0.0
+      MODEL_PLANNER: ${MODEL_PLANNER:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      EVAC_ALLOW_STUB: ${EVAC_ALLOW_STUB:-}
+    volumes:
+      - ./keys/public.json:/app/keys/public.json:ro
+      - ./keys/planner.json:/app/keys/planner.json:ro
+      - ./deployments:/app/deployments:ro
+  auditor-a:
+    <<: *base
+    command: ["node", "--import", "tsx", "services/agents/src/agent.ts", "auditor-a"]
+    environment:
+      HOST: 0.0.0.0
+      MODEL_A: ${MODEL_A:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      EVAC_ALLOW_STUB: ${EVAC_ALLOW_STUB:-}
+    volumes:
+      - ./keys/public.json:/app/keys/public.json:ro
+      - ./keys/auditor-a.json:/app/keys/auditor-a.json:ro
+      - ./deployments:/app/deployments:ro
+  auditor-b:
+    <<: *base
+    command: ["node", "--import", "tsx", "services/agents/src/agent.ts", "auditor-b"]
+    environment:
+      HOST: 0.0.0.0
+      MODEL_B: ${MODEL_B:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      EVAC_ALLOW_STUB: ${EVAC_ALLOW_STUB:-}
+    volumes:
+      - ./keys/public.json:/app/keys/public.json:ro
+      - ./keys/auditor-b.json:/app/keys/auditor-b.json:ro
+      - ./deployments:/app/deployments:ro
+  auditor-c:
+    <<: *base
+    command: ["node", "--import", "tsx", "services/agents/src/agent.ts", "auditor-c"]
+    environment:
+      HOST: 0.0.0.0
+      MODEL_C: ${MODEL_C:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      EVAC_ALLOW_STUB: ${EVAC_ALLOW_STUB:-}
+    volumes:
+      - ./keys/public.json:/app/keys/public.json:ro
+      - ./keys/auditor-c.json:/app/keys/auditor-c.json:ro
+      - ./deployments:/app/deployments:ro
+  patcher:
+    <<: *base
+    command: ["node", "--import", "tsx", "services/agents/src/agent.ts", "patcher"]
+    environment:
+      HOST: 0.0.0.0
+    volumes:
+      - ./keys/public.json:/app/keys/public.json:ro
+      - ./keys/patcher.json:/app/keys/patcher.json:ro
+      - ./deployments:/app/deployments:ro
+  orchestrator:
+    <<: *base
+    command: ["node", "--import", "tsx", "services/agents/src/orchestrator.ts"]
+    environment:
+      HOST: 0.0.0.0
+      AGENT_URL_INVENTORY: http://inventory:8801
+      AGENT_URL_DRILL: http://drill:8802
+      AGENT_URL_PLANNER: http://planner:8803
+      AGENT_URL_AUDITOR_A: http://auditor-a:8804
+      AGENT_URL_AUDITOR_B: http://auditor-b:8805
+      AGENT_URL_AUDITOR_C: http://auditor-c:8806
+      AGENT_URL_PATCHER: http://patcher:8807
+    ports:
+      - "127.0.0.1:8800:8800"
+    user: root
+    volumes:
+      - ./keys/planner.json:/app/keys/planner.json:ro
+      - ./deployments:/app/deployments:ro
+      - ./runs:/app/runs
+    depends_on: [inventory, drill, planner, auditor-a, auditor-b, auditor-c, patcher]
