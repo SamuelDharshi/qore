@@ -213,14 +213,14 @@ await say("This is a practice account. Anyone can paste their own address here."
 await type(page.getByPlaceholder("leave empty to keep funds here"), OWNER);
 await say("Optional: an account to move funds to. It must have a proven post-quantum key, or the plan is refused.", 5500);
 await click(page.getByRole("button", { name: "Scan", exact: true }));
-await caption("Now the real crew runs: it reads the chain, asks QoreChain's MCP server and QoreScan, plans the fix, and has three auditors check it.");
+await caption("Now the real crew runs: it reads the chain, asks QoreChain's MCP server, plans the fix, and has three auditors check it.");
 await page.getByText("Reachable with the classical key alone").waitFor({ timeout: 480_000 });
 await pause(1500);
 await say("The meter: how much an attacker holding only the old key could reach, right now.", 5200);
 await slowScroll(520, 2800);
 await say("The risk level, and every way an attacker could get in, each with the fix.", 5800);
 await slowScroll(900, 2800);
-await say("Two second opinions confirm the result: QoreChain's own MCP server and the QoreScan inventory.", 5200);
+await say("A second opinion from QoreChain's own MCP server confirms the result.", 5200);
 await slowScroll(0, 2000);
 await caption("");
 
@@ -253,7 +253,7 @@ await click(page.locator("textarea"));
 await page.locator("textarea").fill(VAULT);
 await pause(1500);
 await click(page.getByRole("button", { name: "Scan patterns" }));
-await caption("Scanning with Evac's checks and QoreScan.");
+await caption("Scanning with Evac's checks.");
 await page.getByText("Fixed template available").waitFor({ timeout: 300_000 });
 await pause(1200);
 await slowScroll(430, 2500);

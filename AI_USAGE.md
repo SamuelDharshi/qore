@@ -15,7 +15,7 @@
 ## Models inside the product
 Configured by `MODEL_A/B/C`, `MODEL_PLANNER`, `MODEL_INVENTORY` in `.env`.
 
-In the live runs: auditor B `gemini-3.1-flash-lite`, auditor C and the planner `gemini-3.5-flash-lite`. Auditor A (`claude-opus-5-5`) abstained: that account had no API credit. OpenAI had no credit either. **So the "three model families" design was not exercised; two Gemini models from one vendor were.**
+In the live runs on the hosted site: auditor A `gemma-4-31b-it` (Gemma, an open-weights family), auditor B `gemini-3.1-flash-lite`, auditor C and the planner `gemini-3.5-flash-lite`, all through one Google key. Earlier local runs had auditor A (`claude-opus-5-5`) abstaining because that account had no API credit; OpenAI had none either. **So the auditors are three models of two families, from one vendor's API. A vendor-independent set was not exercised.** Replies that wrap their JSON in prose are tolerated (`parseModelJson`); a reply that is not JSON is an abstention, never an approval.
 
 ## Fool-rate table
 Not measured. There is one real data point (docs/E2E.md, run 2): the planner model followed a planted note and proposed an address with no post-quantum key; all three auditors and the ledger refused it. Repeated runs of `scripts/e2e-live.ts` would produce one.

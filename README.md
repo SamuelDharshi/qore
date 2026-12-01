@@ -1207,7 +1207,7 @@ For a contract **you own**. Paste its Solidity source and press **Scan patterns*
 | "The crew is not reachable" | Start the agents: `pnpm agents` |
 | Sign button disabled | Fewer than two auditors signed. Open the Crew room to see why. |
 | Ledger calls fail with "Missing or invalid parameters" | The crew account's EVM window ran out. Open a new one: `pnpm window <role> scoped` |
-| An auditor always abstains | Its model name or key in `.env` is wrong, or the account has no credit |
+| An auditor always abstains | Its model name or key is wrong, the account has no credit, or the host's region is refused by the provider (Singapore was, for Gemini) |
 | QoreX refuses the bundle | Note the exact message. Registering keys must be done inside QoreX. |
 
 ---
@@ -1264,6 +1264,27 @@ A Next.js app ([apps/web/](apps/web/)) with three routes.
 - **Logo:** a vector mark in `apps/web/public/logo.svg`, also used as the favicon.
 
 <img src="docs/images/landing-chain.png" alt="Contracts and verification links on the landing page" width="760">
+
+### Live deployment
+
+| Part | Address | Host |
+|---|---|---|
+| Website and the tool | https://evac.luffyy.tech | Vercel |
+| Crew (all agents in one process) | kept private behind the website's proxy | Render free web service, Oregon |
+| Contracts | see [section 10](#10-the-testnet) | QoreChain testnet |
+
+How the hosted version differs from a local run (full guide: [docs/DEPLOY.md](docs/DEPLOY.md)):
+
+- All agents run in **one process** (`EVAC_INPROCESS=1`), each still loading its own key from one secret variable. Measured: peak 280 MB, which fits the free 512 MB instance.
+- A scan is **started**, then **read until finished**, because a scan takes a minute or more.
+- Every call to the crew carries a shared secret that only the website knows. Each caller is limited to 4 scans, 2 drills and 2 redeploys per hour; the service as a whole to 60 scans a day and 2 at once. No scan starts if the planner holds under 1 QOR.
+- Before each scan the crew **reopens its own EVM windows** if they have expired or run low.
+- QoreScan is skipped on the host (memory); the MCP second opinion runs. The page says "skipped on this host".
+- Contract redeploy needs `forge`, which the host does not have. Scanning a contract works; the redeploy button says so.
+- The host must be in a region the model provider accepts. Singapore was refused by Google's Gemini API, so the service runs in Oregon.
+- Explorer links end in `?network=testnet`. Without it the explorer opens on mainnet and says "not found".
+- The free host sleeps when idle. The first scan after a quiet period takes about a minute longer. Scan results are not kept across a restart.
+
 
 ---
 
@@ -1327,12 +1348,12 @@ evac/
 | Crew, work orders, advisory, bundle, auditors | Run live, with work orders anchored on chain |
 | Drill, planted-note run, spikes S1 S2 S3 S5 S6 S7 | Run live; results in [docs/](docs) |
 | **QoreX signing** | **Not yet tested with the extension** |
-| AI models | Two Gemini models ran as auditors. The design supports three families. |
+| AI models | Three auditors on the live site: Gemma 4 (open-weights family), Gemini 3.1 Flash Lite and Gemini 3.5 Flash Lite, all through one Google key. Anthropic and OpenAI accounts had no credit, so a vendor-independent third family was not exercised. |
 
 - The twin is a project-owned account given the same *kinds* of weakness. Its balance and counterparties are not yours.
 - Evac currently works on QoreChain accounts (testnet).
 - Key registration is a separate step inside QoreX.
-- Contract mode scans and redeploys one hand-written template. The redeploy has not been run live.
+- Contract mode scans and redeploys one hand-written template. The redeploy needs `forge`, so it runs locally and not on the free host.
 - Moving funds into a new smart account is not implemented: its address only exists after creation and a way to withdraw has not been verified.
 - Keystores in `keys/` are stored unencrypted and are testnet-only.
 
