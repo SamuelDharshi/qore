@@ -13,3 +13,4 @@ export * from "./ledger.ts";
 export * from "./twin.ts";
 export * from "./sources.ts";
 export * from "./patch.ts";
+export * from "./advisory.ts";

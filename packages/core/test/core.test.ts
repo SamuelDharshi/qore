@@ -11,6 +11,7 @@ import {
   checkBundle,
   checkOrder,
   computeExposure,
+  advise,
   hashOrder,
   hex,
   parse,
@@ -105,7 +106,7 @@ test("bundle: derived from facts, and the auditors' checks catch tampering", asy
   assert.match(checkBundle(dropped, ctx).join(), /differ from the ones derived/);
 });
 
-test("contract scanner flags the demo vault and passes the template", () => {
+test("contract scanner flags the sample vault and passes the template", () => {
   const read = (f: string) =>
     readFileSync(new URL(`../../../contracts/src/templates/${f}`, import.meta.url), "utf8");
   const bad = scanContract(read("OpenVault.sol"));
@@ -117,4 +118,31 @@ test("contract scanner flags the demo vault and passes the template", () => {
 test("wire format keeps bigints and canonical JSON ignores key order", () => {
   assert.equal(parse<{ a: bigint }>(stringify({ a: 2n ** 80n })).a, 2n ** 80n);
   assert.equal(canonical({ b: 1, a: [2n] }), canonical({ a: [2n], b: 1 }));
+});
+
+test("advisory: attack paths, risk level and what one signature closes", async () => {
+  const a = await account();
+  const clean = advise(computeExposure(facts(a.cosmos)));
+  assert.equal(clean.level, "low");
+  assert.deepEqual(clean.paths, []);
+
+  const weak = advise(
+    computeExposure(
+      facts(a.cosmos, {
+        pqc: { registered: false, possessionProven: false },
+        publicKeyExposed: true,
+        window: openWindow,
+      }),
+    ),
+  );
+  assert.equal(weak.level, "critical");
+  assert.deepEqual(weak.paths.map((p) => p.id).sort(), ["no-pqc-key", "open-window", "public-key-exposed"]);
+  assert.match(weak.summary, /3 ways in/);
+  assert.match(weak.summary, /One signature closes 1/);
+  assert.match(weak.summary, /2 need a step in your wallet/);
+
+  // A registered key turns the exposed public key into a note, not a way in.
+  const protectedAccount = advise(computeExposure(facts(a.cosmos, { publicKeyExposed: true })));
+  assert.equal(protectedAccount.level, "medium");
+  assert.equal(protectedAccount.paths[0]!.severity, "note");
 });

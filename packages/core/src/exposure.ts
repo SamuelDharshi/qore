@@ -23,10 +23,12 @@ export interface AccountFacts {
   delegation: { consentLive: boolean; consentDelegate: string; currentDelegate: string };
   grants: { grantee: string; msgTypeUrl: string; expiration?: string }[];
   feeGrants: { grantee: string }[];
+  /** The classical public key is already visible on chain (the account has transacted). */
+  publicKeyExposed?: boolean;
 }
 
 export interface Finding {
-  id: "no-pqc-key" | "unproven-key" | "open-window" | "authz-grant" | "fee-grant" | "delegation-consent" | "delegated-code";
+  id: "no-pqc-key" | "public-key-exposed" | "unproven-key" | "open-window" | "authz-grant" | "fee-grant" | "delegation-consent" | "delegated-code";
   severity: "critical" | "high" | "note";
   text: string;
 }
@@ -52,6 +54,13 @@ export function computeExposure(f: AccountFacts): Exposure {
     basis = "No post-quantum key: treat the whole balance as reachable.";
   } else if (!f.pqc.possessionProven) {
     add("unproven-key", "high", "A post-quantum key is registered without proof of possession.");
+  }
+  if (f.publicKeyExposed) {
+    if (!f.pqc.registered) {
+      add("public-key-exposed", "high", "Its classical public key is already on chain, so a quantum computer could derive the private key.");
+    } else {
+      add("public-key-exposed", "note", "Its classical public key is on chain. A post-quantum key is registered, so a classical signature alone is refused.");
+    }
   }
   if (f.window.live && f.window.remainingTxs > 0n) {
     const scope = f.window.allowedTargets.length
@@ -91,7 +100,7 @@ export function normaliseAddress(input: string): { cosmos: string; evm: string }
 
 export async function inventory(input: string): Promise<Exposure> {
   const { cosmos, evm } = normaliseAddress(input);
-  const [height, balances, pqc, window, delegation, grants, feeGrants] = await Promise.all([
+  const [height, balances, pqc, window, delegation, grants, feeGrants, account] = await Promise.all([
     latestHeight(),
     rest<{ balances: { denom: string; amount: string }[] }>(`/cosmos/bank/v1beta1/balances/${cosmos}`),
     fetchPqcStatus({ rest: REST, address: cosmos }),
@@ -101,6 +110,7 @@ export async function inventory(input: string): Promise<Exposure> {
       `/cosmos/authz/v1beta1/grants/granter/${cosmos}?pagination.limit=100`,
     ),
     rest<{ allowances: { grantee: string }[] }>(`/cosmos/feegrant/v1beta1/issued/${cosmos}?pagination.limit=100`),
+    rest<{ account: { pub_key?: unknown; base_account?: { pub_key?: unknown } } }>(`/cosmos/auth/v1beta1/accounts/${cosmos}`),
   ]);
   const w = window as unknown as Record<string, unknown>;
   const big = (v: unknown) => BigInt((v as string | number | bigint | undefined) ?? 0);
@@ -134,5 +144,6 @@ export async function inventory(input: string): Promise<Exposure> {
       expiration: g.expiration,
     })),
     feeGrants: (feeGrants?.allowances ?? []).map((a) => ({ grantee: a.grantee })),
+    publicKeyExposed: !!(account?.account.pub_key ?? account?.account.base_account?.pub_key),
   });
 }
