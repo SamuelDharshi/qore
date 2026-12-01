@@ -236,7 +236,7 @@ export default function Page() {
                 <div className="panel" key={a.role}>
                   <strong>{a.role}</strong> <span className={a.approve ? "green" : "red"}>{a.approve ? "signed" : "refused"}</span>
                   <div className="mono dim">{a.verdict?.model ?? "no model"}</div>
-                  <div>{a.verdict?.reason}</div>
+                  <div>{String(a.verdict?.reason ?? "").slice(0, 150)}</div>
                   {a.problems?.map((p: string) => (
                     <div className="red" key={p}>
                       {p}

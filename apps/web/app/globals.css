@@ -128,6 +128,7 @@ footer.lp-foot { position: relative; z-index: 1; overflow: hidden; border-top: 1
 .tabs button:hover:not(:disabled) { transform: none; background: none; color: var(--text); }
 .tabs button[aria-current="true"] { color: var(--accent); border-bottom-color: var(--accent); }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 12px; }
+.panel { overflow-wrap: anywhere; }
 .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 .meter { font-family: var(--font-mono), monospace; font-size: 40px; line-height: 1.2; }
 .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin: 8px 0; }
