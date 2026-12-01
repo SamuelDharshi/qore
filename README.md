@@ -1,6 +1,8 @@
 <div align="center">
 
-<img src="docs/images/logo.svg" alt="Evac logo" width="96" height="96">
+<img src="docs/images/cover.png" alt="Evac: check a wallet, close every way in, sign once" width="100%">
+
+<img src="docs/images/logo.svg" alt="Evac logo" width="72" height="72">
 
 # Evac
 
@@ -11,6 +13,13 @@ Paste any QoreChain wallet address. Evac shows how an attacker could get in, how
 **Live: [evac.luffyy.tech](https://evac.luffyy.tech)** · **[Watch the video (under 3 minutes)](https://youtu.be/afutcqTUjwE)**
 
 [![Built on QoreChain](https://build.qorechain.io/badge/evac.svg)](https://build.qorechain.io/p/evac)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-ffd60a.svg)](LICENSE)
+![Network: Diana testnet](https://img.shields.io/badge/network-Diana%20testnet-17302d)
+![Status: testnet only](https://img.shields.io/badge/status-testnet%20only-a8a38f)
+![Tests: 19 contract, 19 unit, 50 end-to-end](https://img.shields.io/badge/tests-19%20contract%20%C2%B7%2019%20unit%20%C2%B7%2050%20e2e-4ade80)
+![Post-quantum: ML-DSA-87](https://img.shields.io/badge/post--quantum-ML--DSA--87-ffd60a)
+
+[Live site](https://evac.luffyy.tech) · [Video](https://youtu.be/afutcqTUjwE) · [How to use it](#14-how-to-use-the-app) · [How it works](#4-how-it-works-at-a-glance) · [Tech stack](#tech-stack) · [Deploy](docs/DEPLOY.md) · [Feedback for QoreChain](FEEDBACK.md)
 
 [![Watch the Evac video](https://img.youtube.com/vi/afutcqTUjwE/hqdefault.jpg)](https://youtu.be/afutcqTUjwE)
 
@@ -70,6 +79,14 @@ Paste any QoreChain wallet address. Evac shows how an attacker could get in, how
 | What it never does | Hold your keys, or move your funds without your signature |
 
 <img src="docs/images/landing-steps.png" alt="Evac in four steps" width="760">
+
+---
+
+### Tech stack
+
+<img src="docs/images/tech-stack.png" alt="Evac technology stack with official logos" width="100%">
+
+Every post-quantum step uses the official QoreChain packages (`@qorechain/sdk`, `@qorechain/evm`, `@qorechain/mcp`, `@qorechain/qorescan`, `@qorechain/qorex-types`). There is no custom cryptography.
 
 ---
 
@@ -1411,3 +1428,5 @@ Background for the threat model and the algorithms. Check the originals for exac
 Written with an AI coding agent (Claude Code); see [AI_USAGE.md](AI_USAGE.md).
 
 Apache-2.0.
+
+- Technology logos belong to their respective owners and appear only to identify the technologies used. The README layout (poster, badges, tech-stack image) follows the style of [QoreBound](https://github.com/shane2512/QoreBound).
