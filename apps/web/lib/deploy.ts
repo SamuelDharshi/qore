@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import dianaJson from "../data/diana.json";
+import drillJson from "../data/drill.json";
 
 export const EXPLORER = "https://explore.qore.network";
 export const txUrl = (hash: string) => `${EXPLORER}/tx/${hash}`;
@@ -12,15 +12,10 @@ export interface Deployed {
   transactions: Record<string, string>;
 }
 
-/** What `pnpm deploy:testnet` wrote, or null before the first deployment. Never invented. */
+/** What `pnpm deploy:testnet` wrote (copied here by `pnpm sync:web`), or null before the first deployment. */
 export function deployed(): Deployed | null {
-  try {
-    const file = join(process.cwd(), "..", "..", "deployments", "diana.json");
-    const d = JSON.parse(readFileSync(file, "utf8")) as Deployed;
-    return d.ledger && d.factory ? d : null;
-  } catch {
-    return null;
-  }
+  const d = dianaJson as unknown as Deployed;
+  return d?.ledger && d?.factory ? d : null;
 }
 
 export interface DrillRow {
@@ -37,11 +32,8 @@ export interface DrillJson {
 
 /** The last real drill on the twin (scripts/drill-live.ts), or null. */
 export function lastDrill(): DrillJson | null {
-  try {
-    return JSON.parse(readFileSync(join(process.cwd(), "..", "..", "deployments", "drill.json"), "utf8")) as DrillJson;
-  } catch {
-    return null;
-  }
+  const d = drillJson as unknown as DrillJson;
+  return d?.before ? d : null;
 }
 
 export const qor = (uqor: string) => `${(Number(uqor) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 3 })} QOR`;
