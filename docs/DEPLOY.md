@@ -87,7 +87,7 @@ vercel deploy --prod --yes
 vercel domains add evac.luffyy.tech evac
 ```
 
-`luffyy.tech` is already in the Vercel account, so no change of nameservers is needed.
+`luffyy.tech` is registered with Vercel but its nameservers are at dns.host, so add one record there: type **A**, name **evac**, value **76.76.21.21**. Vercel then issues the certificate by itself.
 
 ### 4. Check it
 
