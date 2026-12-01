@@ -133,3 +133,7 @@ Website (Vercel):
 | "Too many requests from this address" | The caller hit an hourly limit |
 | "The crew is out of testnet funds" | The planner holds under 1 QOR. Refill it |
 | "The crew could not prepare its chain access" | A crew account cannot pay to reopen its window. Refill it |
+
+## Region matters for the models
+
+Google's Gemini API answers "User location is not supported" for some host regions. Singapore is one of them, so the service is placed in **Oregon**. If the auditors report that their model could not answer, check the service's region first. A region cannot be changed on an existing Render service: delete it and apply the Blueprint again, then set the new address as `ORCHESTRATOR_URL` on Vercel and redeploy.

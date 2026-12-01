@@ -5,7 +5,8 @@ services:
     name: evac-api
     runtime: node
     plan: free
-    region: singapore
+    # Oregon (US): Google refuses Gemini calls from some regions, Singapore included.
+    region: oregon
     branch: main
     autoDeploy: true
     # Only the root package is installed: the web app is deployed elsewhere.
