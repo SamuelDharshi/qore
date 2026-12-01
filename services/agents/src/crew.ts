@@ -7,6 +7,8 @@ import type { Address, Hex } from "viem";
 import type { UnifiedAccount } from "@qorechain/sdk";
 import {
   KEY_DIR,
+  envRoles,
+  keysFromEnv,
   ZERO32,
   ZERO_ADDRESS,
   anchor,
@@ -53,8 +55,21 @@ export interface PublicIdentity {
 }
 export type Directory = Partial<Record<Role, PublicIdentity>>;
 
-export const loadDirectory = (): Directory =>
-  JSON.parse(readFileSync(join(KEY_DIR, "public.json"), "utf8")) as Directory;
+let directoryCache: Promise<Directory> | undefined;
+/** Public identities of the crew. Derived from the keys when they come from a secret. */
+export const loadDirectory = (): Promise<Directory> => (directoryCache ??= buildDirectory());
+
+async function buildDirectory(): Promise<Directory> {
+  if (keysFromEnv()) {
+    const out: Directory = {};
+    for (const role of envRoles()) {
+      const a = await loadAccount(role);
+      out[role] = { evm: a.evm as Address, cosmos: a.cosmos, pubkey: hex(a.pqc.publicKey) };
+    }
+    return out;
+  }
+  return JSON.parse(readFileSync(join(KEY_DIR, "public.json"), "utf8")) as Directory;
+}
 
 export interface AgentContext {
   role: Role;
@@ -171,7 +186,12 @@ export const tasks = {
     let sources: { mcp: McpStatus; cbom: CbomSummary; disagreement: string | null } | null = null;
     if (ctx.onChain) {
       const address = exposure.facts.address;
-      const [mcp, bom] = await Promise.all([mcpStatus(address), cbom(address)]);
+      // A small host can run fewer second opinions: EVAC_SOURCES = all | mcp | none.
+      const mode = process.env.EVAC_SOURCES ?? "all";
+      const [mcp, bom] = await Promise.all([
+        mode === "none" ? ({ ok: false, skipped: true, error: "skipped on this host" } as McpStatus) : mcpStatus(address),
+        mode === "all" ? cbom(address) : ({ ok: false, skipped: true, error: "skipped on this host" } as CbomSummary),
+      ]);
       const differs =
         mcp.ok &&
         (mcp.possessionProven !== exposure.facts.pqc.possessionProven || mcp.windowLive !== exposure.facts.window.live);
@@ -310,7 +330,11 @@ export const tasks = {
   },
 
   async scan(_ctx: AgentContext, input: { source: string }) {
-    return { ...scanContract(input.source), cbom: await cbom(null, input.source) };
+    const skipSources = (process.env.EVAC_SOURCES ?? "all") !== "all";
+    return {
+      ...scanContract(input.source),
+      cbom: skipSources ? ({ ok: false, skipped: true, error: "skipped on this host" } as CbomSummary) : await cbom(null, input.source),
+    };
   },
 
   /** Contract mode: test the fixed template, then redeploy it via the Factory. */
@@ -344,7 +368,7 @@ export const PORTS: Partial<Record<Role, number>> = {
 export const liveContext = async (role: Role): Promise<AgentContext> => ({
   role,
   account: await loadAccount(role),
-  directory: loadDirectory(),
+  directory: await loadDirectory(),
   inventory,
   onChain: true,
 });

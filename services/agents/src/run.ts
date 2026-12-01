@@ -12,6 +12,11 @@ export type Call = <K extends keyof typeof tasks>(
 
 export interface Run {
   id: Hex;
+  /** Absent on runs stored before status existed; those are complete. */
+  status?: "running" | "done" | "failed";
+  error?: string;
+  drillRunning?: "before" | "after";
+  drillError?: string;
   createdAt: string;
   address: string;
   userDestination?: string;
@@ -34,9 +39,9 @@ export interface Run {
 
 export async function startRun(
   call: Call,
-  input: { address: string; destination?: string; memo?: string },
+  input: { address: string; destination?: string; memo?: string; id?: Hex },
 ): Promise<Run> {
-  const id = `0x${randomBytes(32).toString("hex")}` as Hex;
+  const id = input.id ?? (`0x${randomBytes(32).toString("hex")}` as Hex);
   const root = await call("planner", "root", { runId: id, address: input.address });
   const inv = await call("inventory", "inventory", { runId: id, address: input.address, order: root.order });
   const plan = await call("planner", "plan", {
