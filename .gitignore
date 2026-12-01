@@ -21,3 +21,17 @@ EVAC_PRD.md
 
 # Checks the separate Panic Button project.
 scripts/check-panic.ts
+
+# Playwright output
+e2e/report/
+e2e/.state.json
+test-results/
+
+# Screen recordings (large binaries)
+recordings/
+
+# Local deployment secrets (never commit)
+deploy/*.local.txt
+
+# Hosted-mode test artefacts
+.vercel/

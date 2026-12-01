@@ -1,0 +1,44 @@
+# Render Blueprint for Evac's backend (the crew). Free web service.
+# The frontend is a separate Vercel project that talks to this one through its own proxy.
+services:
+  - type: web
+    name: evac-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    autoDeploy: true
+    # Only the root package is installed: the web app is deployed elsewhere.
+    buildCommand: npm install -g pnpm@10.33.2 && pnpm install --frozen-lockfile --prod=false --filter evac
+    startCommand: node --import tsx services/agents/src/orchestrator.ts
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.13.1
+      # Render supplies PORT. The service must listen on all interfaces.
+      - key: HOST
+        value: 0.0.0.0
+      # All agents run inside this one process so the service fits the free 512 MB instance
+      # (measured peak: about 280 MB). Each agent still loads its own key.
+      - key: EVAC_INPROCESS
+        value: "1"
+      # Public service: limit how often one caller can start scans and drills.
+      - key: EVAC_RATE_LIMIT
+        value: "1"
+      # Second opinions: "all", "mcp" (lighter) or "none". QoreScan needs more memory.
+      - key: EVAC_SOURCES
+        value: mcp
+      - key: QORESCAN_CACHE_DIR
+        value: /tmp/qorescan
+      # Auditor models. A blank one abstains. Do not set a model whose account has no credit.
+      - key: MODEL_B
+        value: google:gemini-3.1-flash-lite
+      - key: MODEL_C
+        value: google:gemini-3.5-flash-lite
+      # Secrets: paste these in the Render dashboard (deploy/secrets.local.txt and your .env).
+      - key: EVAC_KEYS_B64
+        sync: false
+      - key: EVAC_SHARED_SECRET
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
