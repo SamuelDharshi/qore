@@ -45,7 +45,6 @@ const load = (id: string): Run => {
 serve(Number(process.env.PORT ?? 8800), async (method, path, body) => {
   if (method === "GET" && path === "/health") return { ok: true, deployed: !!deployment() };
   if (method === "POST" && path === "/runs") {
-    // `simulateFooledInto` is a test hook: it is not passed through from HTTP.
     const run = await startRun(call, { address: body.address, destination: body.destination, memo: body.memo });
     if (deployment() && run.bundle.messages.length) {
       const sigs = ["auditor-a", "auditor-b", "auditor-c"].map(

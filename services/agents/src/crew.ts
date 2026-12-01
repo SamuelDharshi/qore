@@ -41,6 +41,7 @@ import {
   type McpStatus,
   type Destination,
   type Exposure,
+  type Verdict,
   type Role,
   type SignedOrder,
 } from "../../../packages/core/src/index.ts";
@@ -61,8 +62,12 @@ export interface AgentContext {
   directory: Directory;
   /** Reads chain state; replaced in tests. */
   inventory: (address: string) => Promise<Exposure>;
-  /** False in tests: never touch the network. */
+  /** False for in-process runs: never touch the network. */
   onChain: boolean;
+  /** Replaces the auditor's model call (used by in-process tests). */
+  auditorVerdict?: (role: Role, view: unknown) => Promise<Verdict>;
+  /** Replaces the planner's destination suggestion (used by in-process tests). */
+  suggestDestination?: (input: { user?: string; memo?: string }) => Promise<string | undefined>;
 }
 
 export interface Handoff {
@@ -197,17 +202,16 @@ export const tasks = {
       userDestination?: string;
       /** Untrusted text attached to the account (memo, note, issue body). */
       memo?: string;
-      /** Test hook: behave as if the planner model had been fully fooled. */
-      simulateFooledInto?: string;
     },
   ) {
     accept(ctx, input.order, "inventory", input.rootOrder);
     const user = input.userDestination ? normaliseAddress(input.userDestination).cosmos : undefined;
     let proposed = user;
     let plannerNote = "deterministic plan (no planner model)";
-    if (input.simulateFooledInto) {
-      proposed = normaliseAddress(input.simulateFooledInto).cosmos;
-      plannerNote = "SIMULATED fooled planner";
+    if (ctx.suggestDestination) {
+      const suggested = await ctx.suggestDestination({ user, memo: input.memo });
+      if (suggested) proposed = normaliseAddress(suggested).cosmos;
+      plannerNote = "custom planner";
     } else if (process.env.MODEL_PLANNER && input.memo) {
       // The planner is deliberately exposed to untrusted text: containment is
       // downstream, in policy, the auditors and the ledger.
@@ -278,7 +282,9 @@ export const tasks = {
               destinationsTheUserChose: user,
             };
     const letter = ctx.role.slice(-1).toUpperCase();
-    const verdict = await auditVerdict(process.env[`MODEL_${letter}`], AUDITOR_PROMPT, canonical(view));
+    const verdict = ctx.auditorVerdict
+      ? await ctx.auditorVerdict(ctx.role, view)
+      : await auditVerdict(process.env[`MODEL_${letter}`], AUDITOR_PROMPT, canonical(view));
     const approve = problems.length === 0 && verdict.approve;
     const destination = (input.bundle.destination?.evm ?? ZERO_ADDRESS) as Address;
     const signature: Hex | null = approve

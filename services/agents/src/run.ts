@@ -1,7 +1,7 @@
 // The run pipeline. `call` is HTTP in production and in-process in tests.
 import { randomBytes } from "node:crypto";
 import type { Hex } from "viem";
-import type { Bundle, Exposure, Role } from "../../../packages/core/src/index.ts";
+import { advise, type Advisory, type Bundle, type Exposure, type Role } from "../../../packages/core/src/index.ts";
 import type { tasks } from "./crew.ts";
 
 export type Call = <K extends keyof typeof tasks>(
@@ -19,6 +19,7 @@ export interface Run {
   exposure: Exposure;
   explanation: string;
   sources: unknown;
+  advice: Advisory;
   bundle: Bundle;
   plannerNote: string;
   orders: { from: Role; to: Role; handoff: any }[];
@@ -33,7 +34,7 @@ export interface Run {
 
 export async function startRun(
   call: Call,
-  input: { address: string; destination?: string; memo?: string; simulateFooledInto?: string },
+  input: { address: string; destination?: string; memo?: string },
 ): Promise<Run> {
   const id = `0x${randomBytes(32).toString("hex")}` as Hex;
   const root = await call("planner", "root", { runId: id, address: input.address });
@@ -45,7 +46,6 @@ export async function startRun(
     rootOrder: root.order,
     userDestination: input.destination,
     memo: input.memo,
-    simulateFooledInto: input.simulateFooledInto,
   });
   const auditors = ["auditor-a", "auditor-b", "auditor-c"] as const;
   const audits = await Promise.all(
@@ -74,6 +74,7 @@ export async function startRun(
     exposure: inv.exposure,
     explanation: inv.explanation,
     sources: inv.sources,
+    advice: advise(inv.exposure),
     bundle: plan.bundle,
     plannerNote: plan.plannerNote,
     orders: [

@@ -1,6 +1,6 @@
 // Three model families behind one interface. Configure with
-// MODEL_A / MODEL_B / MODEL_C = "anthropic:<id>" | "openai:<id>" | "google:<id>"
-// | "stub". A missing key or any error means "abstain", never "approve".
+// MODEL_A / MODEL_B / MODEL_C = "anthropic:<id>" | "openai:<id>" | "google:<id>".
+// A missing key or any error means "abstain", never "approve".
 import Anthropic from "@anthropic-ai/sdk";
 
 export interface Verdict {
@@ -104,17 +104,6 @@ export async function askJson(spec: string, system: string, user: string, schema
 }
 
 export async function auditVerdict(spec: string | undefined, system: string, user: string): Promise<Verdict> {
-  if (spec === "stub") {
-    // For local runs without API keys. Always shown as STUB, and only active
-    // when explicitly allowed.
-    const allowed = process.env.EVAC_ALLOW_STUB === "1";
-    return {
-      approve: allowed,
-      reason: allowed ? "STUB: no model ran" : "stub model is disabled",
-      model: "STUB",
-      abstained: !allowed,
-    };
-  }
   if (!spec) return { approve: false, reason: "no model configured", model: "none", abstained: true };
   try {
     const out = (await askJson(spec, system, user)) as { approve?: unknown; reason?: unknown };

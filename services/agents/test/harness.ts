@@ -1,5 +1,5 @@
-// An in-process crew with real ML-DSA-87 keys and a fake chain. Used by the
-// tests and by scripts/injection.ts.
+// An in-process crew with real ML-DSA-87 keys and fixed chain facts, so the
+// pipeline can be tested without a network. Used by the tests.
 import { deriveUnifiedAccount, generateMnemonic } from "@qorechain/sdk";
 import {
   computeExposure,
@@ -8,6 +8,7 @@ import {
   parse,
   stringify,
   type Role,
+  type Verdict,
 } from "../../../packages/core/src/index.ts";
 import { facts } from "../../../packages/core/test/fixtures.ts";
 import { tasks, type AgentContext, type Directory } from "../src/crew.ts";
@@ -15,7 +16,17 @@ import type { Call } from "../src/run.ts";
 
 export const newAddress = async () => (await deriveUnifiedAccount(generateMnemonic(256), 0)).cosmos;
 
-export async function crew(provenAddresses: Set<string>) {
+export const approves: Verdict = { approve: true, reason: "approved", model: "test-model" };
+export const abstains: Verdict = { approve: false, reason: "no answer", model: "test-model", abstained: true };
+
+export interface CrewOptions {
+  /** What each auditor's model says. */
+  verdict?: (role: Role) => Verdict;
+  /** What the planner's model suggests as a destination. */
+  suggest?: () => string | undefined;
+}
+
+export async function crew(provenAddresses: Set<string>, options: CrewOptions = {}) {
   const roles: Role[] = ["inventory", "planner", "auditor-a", "auditor-b", "auditor-c"];
   const accounts = new Map(
     await Promise.all(roles.map(async (r) => [r, await deriveUnifiedAccount(generateMnemonic(256), 0)] as const)),
@@ -34,8 +45,17 @@ export async function crew(provenAddresses: Set<string>) {
       }),
     );
   };
+  const { verdict, suggest } = options;
   const call = (async (role: Role, task: keyof typeof tasks, input: any) => {
-    const ctx: AgentContext = { role, account: accounts.get(role)!, directory, inventory, onChain: false };
+    const ctx: AgentContext = {
+      role,
+      account: accounts.get(role)!,
+      directory,
+      inventory,
+      onChain: false,
+      auditorVerdict: verdict ? async (r) => verdict(r) : undefined,
+      suggestDestination: suggest ? async () => suggest() : undefined,
+    };
     // Through the wire format, as between processes.
     return parse(stringify(await tasks[task](ctx, parse(stringify(input)))));
   }) as Call;
